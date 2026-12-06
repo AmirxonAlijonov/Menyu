@@ -54,6 +54,7 @@ try {
 
 const menuDataPath = path.join(dataDir, 'menu.json');
 const ordersDataPath = path.join(dataDir, 'orders.json');
+const settingsDataPath = path.join(dataDir, 'settings.json');
 
 // ============================================
 // Vercel KV ulanishi (faqat env o'zgaruvchilari mavjud bo'lsa)
@@ -61,13 +62,18 @@ const ordersDataPath = path.join(dataDir, 'orders.json');
 let kv = null;
 let kvEnabled = false;
 
-if (process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN) {
+const KV_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+const KV_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+
+if (KV_URL && KV_TOKEN) {
     try {
-        kv = require('@vercel/kv');
+        // @vercel/kv eskirgan (deprecated) — o'rniga Upstash Redis (API bir xil: get/set)
+        const { Redis } = require('@upstash/redis');
+        kv = new Redis({ url: KV_URL, token: KV_TOKEN });
         kvEnabled = true;
-        console.log('✅ Vercel KV ulandi (doimiy saqlash faol)');
+        console.log('✅ Redis (KV) ulandi (doimiy saqlash faol)');
     } catch (e) {
-        console.warn('⚠️ @vercel/kv paketi topilmadi, fayl saqlash ishlatiladi:', e.message);
+        console.warn('⚠️ @upstash/redis paketi topilmadi, fayl saqlash ishlatiladi:', e.message);
     }
 } else {
     if (process.env.VERCEL || process.env.NODE_ENV === 'production') {
@@ -187,7 +193,39 @@ async function saveOrdersData(data) {
     }
 }
 
+// ============================================
+// SOZLAMALAR (admin paroli xeshi va h.k.)
+// ============================================
+const defaultSettings = { adminPasswordHash: null, passwordChangedAt: null };
+
+async function loadSettings() {
+    if (kvEnabled) {
+        try {
+            const data = await kv.get('settings');
+            if (data) return data;
+            const fileData = readFileJSON(settingsDataPath, defaultSettings);
+            await kv.set('settings', fileData);
+            return fileData;
+        } catch (e) {
+            console.error('❌ Settings KV xatosi, fayl ishlatiladi:', e.message);
+        }
+    }
+    return readFileJSON(settingsDataPath, defaultSettings);
+}
+
+// Qaytaradi: true — saqlandi (doimiy), false — saqlab bo'lmadi (masalan Vercel'da KV yo'q)
+async function saveSettings(data) {
+    if (kvEnabled) {
+        await kv.set('settings', data); // xato bo'lsa yuqoriga uzatiladi
+        writeFileJSON(settingsDataPath, data);
+        return true;
+    }
+    return writeFileJSON(settingsDataPath, data);
+}
+
 module.exports = {
+    loadSettings,
+    saveSettings,
     loadMenuData,
     saveMenuData,
     loadOrdersData,

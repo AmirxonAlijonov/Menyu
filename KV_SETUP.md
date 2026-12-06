@@ -7,7 +7,7 @@ funksiyalari fayl tizimiga doimiy yozolmaydi, shuning uchun KV zarur.
 
 ## 1-qadam: Loyihani Vercel ga yuklang
 Kodni git ga push qiling (yoki `vercel --prod` orqali deploy qiling).
-`package.json` da `@vercel/kv` qo'shilgan — Vercel uni avtomatik o'rnatadi.
+`package.json` da `@upstash/redis` qo'shilgan — Vercel uni avtomatik o'rnatadi.
 
 ## 2-qadam: Vercel KV yaratish
 1. [Vercel Dashboard](https://vercel.com/dashboard) → o'z loyihangizni tanlang.

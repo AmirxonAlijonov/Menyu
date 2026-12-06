@@ -1,0 +1,62 @@
+# O'zgarishlar (tuzatishlar)
+
+## Telegramga buyurtma
+- Buyurtma avval Telegramga yuboriladi, keyin saqlanadi (saqlash xatosi endi buyurtmani to'xtatmaydi).
+- Markdown -> HTML rejimi: nomda `_ * [` bo'lsa ham xabar rad etilmaydi; baribir xato bo'lsa oddiy matn bilan qayta yuboriladi.
+- ECONNRESET/timeout bo'lsa 1 marta qayta uriniladi. `CHAT_ID` da bir nechta chat (vergul bilan) mumkin.
+- `clientOrderId`: qayta bosish / tarmoq uzilishida buyurtma ikki marta ketmaydi.
+- Narx serverda menyudan hisoblanadi (mijoz narxni o'zgartira olmaydi). Hajm (Butun/Yarim, 0.5l...) va og'irlik (gramm) xabarda ko'rinadi.
+- Xizmat haqi (8%) saytdagi bilan bir xil yaxlitlanadi; vaqt Toshkent vaqtida.
+- `POST /api/admin/telegram-test` — botga test xabar yuboradi.
+
+## Narx/savat xatolari
+- Miqdor 2 marta ko'paytirilardi (jami narx yuborilib, server yana ko'paytirardi) — tuzatildi.
+- Og'irlik bilan olinadigan taomda (Jiz, Vag'ori...) tanlangan gramm hisobga olinmasdi — tuzatildi.
+- Savatda bir mahsulotning turli hajmi birlashib, narxi buzilardi — endi alohida qator.
+- Offline navbat cheksiz aylanib, bir buyurtmani qayta-qayta yuborishi mumkin edi — tuzatildi.
+- `available:false` mahsulotlar saytda ko'rinmaydi va buyurtma qilib bo'lmaydi.
+- O'chirilgan kategoriyaning eski mahsulotlari qayta paydo bo'lmaydi.
+
+## Menyu ma'lumotlari / bot
+- "Chiroqchi Salati": `20,000 som` -> `20,000 so'm`.
+- Bot buyruqlari (/mains, /deserts) bo'sh chiqardi — endi kategoriyalar menyudan dinamik olinadi.
+
+## Xavfsizlik
+- Admin paroli va sessiya kaliti kodda yozilgan edi — endi faqat `.env` (`ADMIN_PASSWORD`).
+- `express.static(__dirname)`: server.js, data/orders.json, loglar hamma uchun ochiq edi — endi faqat `public/`.
+- `/api/debug` admin uchun; login va buyurtmaga limit; tokenni xavfsiz solishtirish.
+- vercel.json: `includeFiles`, `/admin` -> server.js.
+
+## package.json
+- `@vercel/kv` (deprecated) -> `@upstash/redis` (storage.js moslashtirildi, env nomlari o'sha: KV_REST_API_URL/TOKEN).
+- `engines` >=18, `build` skripti Windows'da ham ishlaydi, package-lock qayta yaratildi.
+
+## Suratlar
+- Foto yuklanmasa yoki bo'sh bo'lsa, taomga mos belgi (🥟 🍢 🍵 🥗 ...) chiqadi.
+
+## Suratlar papkasi: public/images/
+- Har bir taom uchun `public/images/<id>.svg` (38 ta) va kategoriyalar uchun `cat-salads/mains1/mains2/drinks.svg`.
+- `data/menu.json` da `image` = `/images/<id>.svg`; eski havola `imageSource` maydonida saqlandi.
+- Bosh sahifadagi kategoriya kartalari ham shu fayllarga ulandi.
+- Admin panelda rasm maydoni endi `/images/...` yo'lini ham qabul qiladi.
+- Haqiqiy foto qo'yish: faylni `public/images/` ga tashlang va admin panelda yo'lini yozing (masalan `/images/manti.jpg`).
+
+## Haqiqiy fotolarni yuklash
+- `npm run images` — `imageSource` havolalaridagi rasmlarni `public/images/` ga yuklab, `menu.json` ni yangilaydi.
+- Yuklanmaganlari uchun SVG rasm qoladi; qayta ishga tushirsa, yuklanganlarini o'tkazib yuboradi.
+
+## Umumiy tozalash va yaxshilashlar (oxirgi tur)
+- Admin panel: yangi buyurtma formati (jami, xizmat haqi, bir nechta mahsulot) to'g'ri ko'rsatiladi; matnlar xavfsiz (XSS yo'q); "mavjud" hisoblagich tuzatildi; konsolga token yozilishi olib tashlandi.
+- Botga yuborilmagan buyurtma admin panelda belgilanadi, 🔁 tugmasi bilan qayta yuboriladi (`POST /api/admin/orders/:id/resend`).
+- Zaxira (offline) menyu, service worker va boshlang'ich HTML kartalardagi tashqi rasm havolalari mahalliy `/images/...` ga almashtirildi — sayt endi tashqi saytlarga bog'liq emas.
+- Ishlatilmaydigan 29 ta SVG, ildizdagi eskirgan nusxalar (index.js, admin.js, css va h.k.), loglar va vaqtinchalik fayllar o'chirildi. Faqat `public/` ishlatiladi.
+- `npm run webhook -- https://sayt` — bot buyruqlari uchun webhook o'rnatadi.
+- README yangilandi (eski "server.js ga token yozing" ko'rsatmasi noto'g'ri edi).
+
+## Admin paroli va menyu sinxronligi
+- Parol endi `data/settings.json` / KV da scrypt xeshi sifatida saqlanadi; panelda o'zgartirish, 👁️ ko'rsatish tugmasi va "saqlangan parolni o'chirish" (.env ga qaytish) qo'shildi.
+- Parol o'zgarsa, eski sessiyalar bekor bo'ladi; urinishlar cheklangan.
+- Saytdagi kategoriyalar va sahifalar endi to'liq dinamik (admin qo'shgan/o'chirgan kategoriya saytda ham paydo bo'ladi/yo'qoladi); sayt 60 soniyada va sahifaga qaytganda menyuni yangilaydi.
+- O'chirilgan/"mavjud emas" taom savatdan olib tashlanadi, serverda buyurtma rad etiladi.
+- Mahsulotni boshqa kategoriyaga ko'chirish; kategoriya ID si tekshiriladi.
+- Server ishga tushayotganda kelgan so'rov bo'sh menyu ko'rmaydi (initPromise).

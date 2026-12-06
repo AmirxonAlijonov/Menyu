@@ -5,6 +5,56 @@ let autoSlide;
 let baseProductPrice = 0; // Asosiy mahsulot narxi saqlash uchun
 let foodData = null; // API dan yuklangan ma'lumotlar
 let menuLoaded = false;
+const defaultCategories = {
+    salads: { name: '🥗 Salatlar', icon: '🥗' },
+    mains1: { name: '🍲 Suyuq ovqatlar', icon: '🍲' },
+    mains2: { name: '🍖 Asosiy taomlar', icon: '🍖' },
+    drinks: { name: '🥤 Ichimliklar', icon: '🥤' }
+};
+let menuCategories = defaultCategories; // admin qo'shgan/o'chirgan kategoriyalar shu yerga keladi
+let lastMenuSignature = '';
+let currentFoodInfo = null;      // modalda ochilgan mahsulot
+let cartOrderClientId = null;    // savatdagi buyurtma uchun takrorlanmas ID (dublikatdan himoya)
+let directOrderClientId = null;  // modaldan to'g'ridan-to'g'ri buyurtma uchun
+let orderSubmitting = false;
+
+// HTML uchun xavfsiz matn (admin kiritgan nom/rasm manzili sahifani buzmasligi uchun)
+function escapeHtml(str) {
+    return String(str === undefined || str === null ? '' : str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// Taom/kategoriyaga mos zaxira rasm (foto yuklanmasa yoki bo'sh bo'lsa chiqadi)
+function foodEmoji(title, category) {
+    const t = String(title || '').toLowerCase();
+    const rules = [
+        [/manti|somsa/, '🥟'], [/shashlik|barbekyu|kabob/, '🍢'], [/tabaka|jo'ja|tovuq|kfs/, '🍗'],
+        [/jiz|vag'ori|go'sht/, '🍖'], [/sho'rva|grechka|akroshka/, '🍲'], [/salat|salad/, '🥗'],
+        [/choy|lipton|fuse/, '🍵'], [/qatiq|ayron/, '🥛'], [/limon/, '🍋'], [/sok/, '🧃'],
+        [/suv|chortoq/, '💧'], [/cola|fanta|pepsi|sprite/, '🥤']
+    ];
+    for (const [re, e] of rules) if (re.test(t)) return e;
+    return ({ salads: '🥗', mains1: '🍲', mains2: '🍖', drinks: '🥤' })[category]
+        || (menuCategories[category] && menuCategories[category].icon) || '🍽️';
+}
+function fallbackImageFor(title, category) {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 350"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+        + '<stop offset="0" stop-color="#fff3e0"/><stop offset="1" stop-color="#ffd9b0"/></linearGradient></defs>'
+        + '<rect width="500" height="350" fill="url(#g)"/><text x="250" y="215" font-size="150" text-anchor="middle">'
+        + foodEmoji(title, category) + '</text></svg>';
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
+function fmtNum(n) { return Number(n || 0).toLocaleString('en-US'); }
+
+// Mavjud bo'lmagan (available:false) mahsulotlarni menyudan olib tashlash
+function normalizeMenuItems(items) {
+    const out = {};
+    for (const cat in items) {
+        out[cat] = (Array.isArray(items[cat]) ? items[cat] : []).filter(i => i && i.available !== false);
+    }
+    return out;
+}
 
 // Modal elementlari
 const modal = document.getElementById('fullscreenModal');
@@ -26,25 +76,25 @@ const defaultFoodData = {
             title: "Chiroqchi Salati",
             description: "Yangi sabzavotlar, pyuresi, tuxum va maxsus french sousi bilan.",
             price: "20,000 so'm",
-            image: "https://api.silkphoto.uz/storage/ResourceThumbnail/c47ad3b4-fc99-4df6-a580-0b623ee89b41/YzQ3YWQzYjQtZmM5OS00ZGY2LWE1ODAtMGI2MjNlZTg5YjQxLTE3MzY5NTEyNTc=.webp"
+            image: ""
         },
         {
             title: "Sezer Salati",
             description: "Romsalat, parmesan, croutons va caesar sousi bilan.",
             price: "30,000 so'm",
-            image: "https://images.unsplash.com/photo-1550304943-4f24f54ddde9?w=800"
+            image: "/images/salads_1787820609681.jpg"
         },
         {
             title: "Svejiy Salat",
             description: "Yangi sabzavotlar: pomidor, bodring, ko'katlar va zaytun moyi.",
             price: "15,000 so'm",
-            image: "https://shar-shara.ru/wp-content/uploads/2024/10/IMG_0254.jpg"
+            image: ""
         },
         {
             title: "Achchiq Chuchuk Salat",
             description: "Achchiq va shirin ta'mli salad: qizilmiya, cho'chqa, pomidor va maxsus sous.",
             price: "15,000 so'm",
-            image: "https://avatars.mds.yandex.net/get-vertis-journal/4220003/e733d115-1f98-45da-9e28-9f1ba3520354.jpeg/1600x1600"
+            image: ""
         }
     ],
     mains1: [
@@ -57,7 +107,7 @@ const defaultFoodData = {
                 "Butun": { price: 40000, desc: "Butun" },
                 "Yarim": { price: 35000, desc: "Yarim" }
             },
-            image: "https://zira.uz/wp-content/uploads/2020/08/kai--natma-shurpa.jpg"
+            image: ""
         },
         {
             title: "Grechka",
@@ -68,7 +118,7 @@ const defaultFoodData = {
                 "Butun": { price: 40000, desc: "Butun" },
                 "Yarim": { price: 35000, desc: "Yarim" }
             },
-            image: "https://mf.b37mrtl.ru/rbthmedia/images/2021.01/original/6011771d85600a5ea5564c98.jpg"
+            image: "/images/main1_2.jpg"
         },
         {
             title: "Ko'za Sho'rva",
@@ -79,7 +129,7 @@ const defaultFoodData = {
                 "Butun": { price: 80000, desc: "Butun" },
                 "Yarim": { price: 40000, desc: "Yarim" }
             },
-            image: "https://zira.uz/wp-content/uploads/2018/08/lg-schurpa-2.jpg"
+            image: "/images/main1_3.jpg"
         },
         {
             title: "Tushonka Sho'rva",
@@ -90,7 +140,7 @@ const defaultFoodData = {
                 "Butun": { price: 40000, desc: "Butun" },
                 "Yarim": { price: 35000, desc: "Yarim" }
             },
-            image: "https://www.gazeta.uz/media/img/2021/10/zlqzJT16355047115889_l.jpg"
+            image: "/images/main1_4.jpg"
         }
     ],
     mains2: [
@@ -102,7 +152,7 @@ const defaultFoodData = {
             baseWeight: 1000,
             pricePerGram: 260,
             minWeight: 300,
-            image: "https://adrastravel.com/wp-content/uploads/2023/04/jiz.jpg"
+            image: "/images/main2_1.jpg"
         },
         {
             title: "Tabaka",
@@ -113,7 +163,7 @@ const defaultFoodData = {
                 "Butun": { price: 60000, desc: "Butun tabaka" },
                 "Yarim": { price: 35000, desc: "Yarim tabaka" }
             },
-            image: "https://images.getrecipekit.com/20240403145433-tabaka-for-card.jpg?aspect_ratio=16:9&quality=90&"
+            image: ""
         },
         {
             title: "Jo'ja",
@@ -124,7 +174,7 @@ const defaultFoodData = {
                 "Butun": { price: 50000, desc: "Butun jo'ja" },
                 "Yarim": { price: 40000, desc: "Yarim jo'ja" }
             },
-            image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTiMBMYHjWzW8ml6KHwS5iPJr1xCmmf9pzpAxx2xCdtXQBH2XQXVLM-n8m3&s=10"
+            image: "/images/main2_3.jpg"
         },
         {
             title: "Vag'ori",
@@ -134,7 +184,7 @@ const defaultFoodData = {
             baseWeight: 1000,
             pricePerGram: 260,
             minWeight: 300,
-            image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSlYjrX2TZPKi5lhLkyTGO6RwbqlRk_EvyNlQ&s"
+            image: "/images/main2_4.jpg"
         },
         {
             title: "KFS",
@@ -144,7 +194,7 @@ const defaultFoodData = {
             baseWeight: 1000,
             pricePerGram: 80,
             minWeight: 300,
-            image: "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=800"
+            image: "/images/main2_5.jpg"
         },
         {
             title: "Mol Go'shtli Barbekyu",
@@ -154,7 +204,7 @@ const defaultFoodData = {
             baseWeight: 1000,
             pricePerGram: 260,
             minWeight: 300,
-            image: "https://img.theepochtimes.com/assets/uploads/2021/05/31/shutterstock_1828017947-1-1080x720.jpg"
+            image: "/images/main2_6.jpg"
         },
         {
             title: "Tovuq Go'shtli Barbekyu",
@@ -164,25 +214,25 @@ const defaultFoodData = {
             baseWeight: 1000,
             pricePerGram: 60,
             minWeight: 300,
-            image: "https://img.freepik.com/premium-photo/chicken-legs-grill_165536-9962.jpg"
+            image: "/images/main2_7.jpg"
         },
         {
             title: "Mol Go'shti Shashlik",
             description: "Maxsus marinadlangan mol go'shtidan tayyorlangan shirali shashlik. Uzun vaqt davomida kokilarda pishiriladi va ajoyib ta'mga ega bo'ladi.",
             price: "30,000 so'm",
-            image: "https://back.baxtrestoran.uz/storage/Product/64/image_path/693ae16867ca0_original.webp"
+            image: ""
         },
         {
             title: "Qo'y Go'shti Shashlik",
             description: "Maxsus marinadlangan qo'y go'shtidan tayyorlangan shirali shashlik. Uzun vaqt davomida kokilarda pishiriladi va ajoyib ta'mga ega bo'ladi.",
             price: "35,000 so'm",
-            image: "https://i.ytimg.com/vi/6GCe_xxk0pM/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLAZ_MsmpVmsSyEyLvUEbqspRr8Jow"
+            image: "/images/main2_9.jpg"
         },
         {
             title: "Qiyma (G'ijduvon) Shashlik",
             description: "G'ijduvon usulida tayyorlangan qiyma go'sht shashlik. Maxsus ziravorlar bilan marinadlangan va kokilarda pishirilgan mazali taom.",
             price: "27,500 so'm",
-            image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTV9z348_d950o5KDWK2SDrm65q8TUxne0WYSaNoZVZOU1qVGW2kt6ThX_S&s=10"
+            image: "/images/main2_10.jpg"
         },
         {
             title: "Mol Go'shtli Qozon Kabob",
@@ -192,7 +242,7 @@ const defaultFoodData = {
             baseWeight: 1000,
             pricePerGram: 260,
             minWeight: 300,
-            image: "https://makepedia.uz/wp-content/uploads/2018/04/qozon-kabob.jpg"
+            image: "/images/main2_11.jpg"
         },
         {
             title: "Qo'y Go'shtli Qozon Kabob",
@@ -202,19 +252,19 @@ const defaultFoodData = {
             baseWeight: 1000,
             pricePerGram: 260,
             minWeight: 300,
-            image: "https://makepedia.uz/wp-content/uploads/2018/04/qozon-kabob.jpg"
+            image: "/images/main2_11.jpg"
         },
         {
             title: "Manti",
             description: "Go'sht va sabzavotlar bilan tayyorlangan an'anaviy O'zbek taomi. Bug'da pishiriladi.",
             price: "7,000 so'm",
-            image: "https://petersfoodadventures.com/wp-content/uploads/2016/05/Manti-Russian.png"
+            image: ""
         },
         {
             title: "Tandir Somsa",
             description: "Tandirda pishirilgan go'shtli an'anaviy somsa.",
             price: "15,000 so'm",
-            image: "https://pbs.twimg.com/media/Gd30LNDawAA2y_p.jpg"
+            image: "/images/main2_13.jpg"
         }
     ],
     mains: [],
@@ -229,13 +279,13 @@ const defaultFoodData = {
                 "1l": { price: 12000, desc: "1 litr" },
                 "0.5l": { price: 8000, desc: "0.5 litr" }
             },
-            image: "https://images.unsplash.com/photo-1554866585-cd94860890b7?w=800&q=80"
+            image: "/images/drink_1.jpg"
         },
         {
             title: "Ko'k Choy",
             description: "Issiq yashil choy limon va asal bilan. Bu ichimlik sog'liq uchun juda foydali va tetiklashtiradi.",
             price: "3,000 so'm",
-            image: "https://homiladorlik.uz/wp-content/uploads/2022/05/kok-choy.webp"
+            image: "/images/drink_2.webp"
         },
         {
             title: "Fanta",
@@ -247,7 +297,7 @@ const defaultFoodData = {
                 "1l": { price: 12000, desc: "1 litr" },
                 "0.5l": { price: 8000, desc: "0.5 litr" }
             },
-            image: "https://rstrading.co/cdn/shop/files/b2f5b25daeb2a66a5b15cc1ee76fece2.jpg?v=1729347644"
+            image: "/images/drink_3.jpg"
         },
         {
             title: "Pepsi",
@@ -259,25 +309,25 @@ const defaultFoodData = {
                 "1l": { price: 12000, desc: "1 litr" },
                 "0.5l": { price: 8000, desc: "0.5 litr" }
             },
-            image: "https://sigemart.com/cdn/shop/files/N21.5_27699102-0adf-4bcc-bfdf-009ad3f0f7bd.jpg?v=1764691111"
+            image: "/images/drink_4.jpg"
         },
         {
             title: "Qora Choy",
             description: "Issiq qora choy suty bilan. An'anaviy ichimlik.",
             price: "5,000 so'm",
-            image: "https://xabar.uz/static/crop/1/2/736_736_95_1223447726.jpg"
+            image: "/images/drink_5.jpg"
         },
         {
             title: "Limon Choy",
             description: "Maxsus tayyorlangan limonli choy - yangi limon va choy bilan tayyorlangan.",
             price: "20,000 so'm",
-            image: "https://data.daryo.uz/media/2022/11/photo_2022-11-19_11-17-09.jpg"
+            image: ""
         },
         {
             title: "Sok",
             description: "Tabiiy meva sharbati - aralash mevalar.",
             price: "20,000 so'm",
-            image: "https://naturaljuice.uz/wp-content/uploads/2025/08/%D0%9C%D1%83%D0%BB%D1%8C%D1%82%D0%B8%D1%84%D1%80%D1%83%D0%BA%D1%82.png"
+            image: "/images/drink_7.png"
         },
         {
             title: "Sprite",
@@ -289,13 +339,13 @@ const defaultFoodData = {
                 "1l": { price: 12000, desc: "1 litr" },
                 "0.5l": { price: 8000, desc: "0.5 litr" }
             },
-            image: "https://www.shutterstock.com/image-photo/poznan-pol-apr-02-2025-260nw-2611900329.jpg"
+            image: "/images/drink_8.jpg"
         },
         {
             title: "Lipton",
             description: "Lipton choy. Issiq va sovuq variantlarda mavjud.",
             price: "12,000 so'm",
-            image: "https://images.uzum.uz/d38ggdniub30vbrv2o4g/original.jpg"
+            image: "/images/drink_9.webp"
         },
         {
             title: "Fuse Tea",
@@ -307,19 +357,19 @@ const defaultFoodData = {
                 "1l": { price: 12000, desc: "1 litr" },
                 "0.5l": { price: 8000, desc: "0.5 litr" }
             },
-            image: "https://img.fix-price.com/insecure/rs:fit:800:800/plain/bit/_marketplace/images/origin/8d/8dff92def967b2dd5f238695c5877501.jpg"
+            image: "/images/drink_10.jpg"
         },
         {
             title: "Chortoq",
             description: "Chortoq ichimligi. Mazali va tetiklashtiruvchi ichimlik.",
             price: "15,000 so'm",
-            image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQS5GyZ0N0_1dD3rAhe3vTvLUW0rIyVWxM5ryTy86FpGjovOlFRWLRgAQ1y&s=10"
+            image: "/images/drink_11.jpg"
         },
         {
             title: "Qatiq",
             description: "Qatiq. Yog'li va foydali ichimlik.",
             price: "5,000 so'm",
-            image: "https://data.daryo.uz/media/cache/2018/03/b6189afe6f9513c214f7aeeed87920fe-640x425.jpg"
+            image: ""
         },
         {
             title: "Gazli Suv",
@@ -330,25 +380,25 @@ const defaultFoodData = {
                 "1l": { price: 5000, desc: "1 litr" },
                 "1.5l": { price: 6000, desc: "1.5 litr" }
             },
-            image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT39jy3EVzgwDxl2GJmJJZSf3bBD_qr7WiNpyQ9vptd54PJEmtheR-tnZY&s=10"
+            image: "/images/drink_14.jpg"
         },
         {
             title: "Gazsiz Suv",
             description: "Gazsiz suv. Tabiiy va toza ichimlik.",
             price: "5,000 so'm",
-            image: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS6obLN0Bw0xWabzQOGpXmWiTMD9WV8FDy_BTQq9e0evVYePY6FnojCI-8&s=10"
+            image: "/images/drink_15.jpg"
         },
         {
             title: "Ayron",
             description: "Ayron. Yog'li va tetiklashtiruvchi ichimlik.",
             price: "10,000 so'm",
-            image: "https://havasfood.uz/wp-content/uploads/2023/06/photo_2023-06-26_15-04-59-691x412.jpg"
+            image: "/images/drink_16.jpg"
         },
         {
             title: "Akroshka",
             description: "Akroshka. Sut va gazli suv aralashmasi.",
             price: "12,000 so'm",
-            image: "https://natashaskitchen.com/wp-content/uploads/2010/08/okroshka-1.jpg"
+            image: "/images/drink_17.jpg"
         }
      ]
 };
@@ -357,67 +407,130 @@ const defaultFoodData = {
 
 async function loadMenuData() {
     try {
-        const apiUrl = getApiUrl();
-        const response = await fetch(`${apiUrl}/api/menu`);
-        
-        if (response.ok) {
-            const data = await response.json();
-            // API dan kelgan ma'lumotlarni default bilan birlashtirish.
-            // Muhim: server faqat elementi bor kategoriyalarni qaytarishi mumkin
-            // (masalan, faqat salads va drinks), shuning uchun defaultFoodData
-            // bilan birlashtiramiz — shunda barcha kategoriyalar mavjud bo'ladi
-            // va foodData[category] hech qachon undefined bo'lmaydi (xato oldini oladi).
-            if (data.items) {
-                foodData = { ...defaultFoodData, ...data.items };
-            } else if (data.salads || data.mains1 || data.mains2 || data.drinks) {
-                foodData = { ...defaultFoodData, ...data };
-            } else {
-                foodData = defaultFoodData;
-            }
-            menuLoaded = true;
-            console.log('✅ Menu data loaded from API');
+        const response = await fetch(`${getApiUrl()}/api/menu`, { cache: 'no-store' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const data = await response.json();
+        if (data.items) {
+            foodData = normalizeMenuItems(data.items);
+            menuCategories = (data.categories && Object.keys(data.categories).length)
+                ? data.categories
+                : Object.fromEntries(Object.keys(foodData).map(k => [k, { name: k, icon: '🍽️' }]));
+        } else if (data.salads || data.mains1 || data.mains2 || data.drinks) {
+            foodData = normalizeMenuItems(data);
+            menuCategories = defaultCategories;
         } else {
-            console.warn('⚠️ API dan menyu yuklanmadi, default ma\'lumotlar ishlatilmoqda');
-            foodData = defaultFoodData;
+            throw new Error('menyu formati noto\'g\'ri');
         }
+        menuLoaded = true;
     } catch (error) {
         console.error('❌ Menu yuklash xatosi:', error);
-        foodData = defaultFoodData;
+        // Ilgari muvaffaqiyatli yuklangan menyu bo'lsa, uni saqlab qolamiz (vaqtinchalik aloqa uzilishi)
+        if (!menuLoaded) {
+            foodData = defaultFoodData;
+            menuCategories = defaultCategories;
+        }
     }
-    // Menyuni dinamik yangilash (admin qo'shgan mahsulotlar ham ko'rinadi)
     renderMenu();
+    if (menuLoaded) pruneCart();
+}
+
+// Admin menyudan o'chirgan yoki "mavjud emas" qilgan mahsulotlar savatdan ham olib tashlanadi
+function pruneCart() {
+    if (typeof cart === 'undefined' || !Array.isArray(cart) || cart.length === 0) return;
+    const alive = new Set();
+    Object.values(foodData || {}).forEach(list => (list || []).forEach(i => { if (i && i.id) alive.add(i.id); }));
+    const before = cart.length;
+    cart = cart.filter(c => !c.itemId || alive.has(c.itemId));
+    if (cart.length !== before) {
+        saveCart();
+        updateCartBadge();
+        if (typeof renderCartItems === 'function') renderCartItems();
+        showNotification("Ba'zi mahsulotlar menyudan olib tashlangani uchun savatdan chiqarildi");
+    }
 }
 
 // ==================== MENYUNI DINAMIK CHIZISH ====================
 const FALLBACK_IMG = "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 300 200%22%3E%3Crect fill=%22%23f0f0f0%22 width=%22300%22 height=%22200%22/%3E%3Ctext fill=%22%23999%22 x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 dy=%22.3em%22 font-family=%22sans-serif%22 font-size=%2216%22%3ERasm yuklanmadi%3C/text%3E%3C/svg%3E";
 
+function categoryTitle(cat) {
+    const name = String((cat && cat.name) || '');
+    const icon = String((cat && cat.icon) || '');
+    return icon && !name.includes(icon) ? icon + ' ' + name : name;
+}
+
+function categoryFallbackImage(cat) {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 350"><rect width="500" height="350" fill="#ffe0b2"/>'
+        + '<text x="250" y="215" font-size="150" text-anchor="middle">' + ((cat && cat.icon) || '🍽️') + '</text></svg>';
+    return 'data:image/svg+xml,' + encodeURIComponent(svg);
+}
+
+// Kategoriya kartalari va sahifalari menyu ma'lumotidan (admin panel) dinamik yaratiladi:
+// qo'shilgan kategoriya paydo bo'ladi, o'chirilgan yo'qoladi, bo'sh kategoriya yashiriladi.
 function renderMenu() {
     if (!foodData) return;
-    const containers = {
-        salads: document.getElementById('cards-salads'),
-        mains1: document.getElementById('cards-mains1'),
-        mains2: document.getElementById('cards-mains2'),
-        drinks: document.getElementById('cards-drinks')
-    };
-    for (const category in containers) {
-        const container = containers[category];
-        if (!container) continue;
-        const items = foodData[category] || [];
-        container.innerHTML = items.map((item, index) => {
-            const img = item.image || FALLBACK_IMG;
-            const title = (item.title || '').replace(/"/g, '&quot;');
+    const grid = document.getElementById('categoryGrid');
+    const pagesBox = document.getElementById('categoryPages');
+    if (!grid || !pagesBox) return;
+
+    const signature = JSON.stringify([menuCategories, foodData]);
+    if (signature === lastMenuSignature) return; // o'zgarish yo'q — qayta chizmaymiz
+    lastMenuSignature = signature;
+
+    const activePage = document.querySelector('.category-page.active');
+    const activeId = activePage ? activePage.id : null;
+
+    const ids = Object.keys(menuCategories).filter(id => /^[A-Za-z0-9_-]+$/.test(id) && (foodData[id] || []).length > 0);
+
+    grid.innerHTML = ids.length ? ids.map(id => {
+        const cat = menuCategories[id];
+        const title = escapeHtml(categoryTitle(cat));
+        const fb = categoryFallbackImage(cat);
+        return `
+                <div class="category-card" onclick="openCategory('${id}')">
+                    <img src="${escapeHtml(cat.image || '/images/cat-' + id + '.svg')}" alt="${title}" width="500" height="350" loading="eager" decoding="async"
+                        onerror="this.onerror=null;this.src='${fb}'">
+                    <div class="category-overlay">
+                        <h2>${title}</h2>
+                    </div>
+                </div>`;
+    }).join('') : '<p style="text-align:center;color:#888;padding:30px;grid-column:1/-1;">Hozircha menyu bo\'sh</p>';
+
+    pagesBox.innerHTML = ids.map(id => {
+        const cat = menuCategories[id];
+        const cards = (foodData[id] || []).map((item, index) => {
+            const fb = fallbackImageFor(item.title, id);
+            const img = escapeHtml(item.image || fb);
+            const title = escapeHtml(item.title || '');
             return `
-                <div class="mobile-card" data-category="${category}" data-index="${index}" onclick="openMobileCard('${category}', ${index})">
+                <div class="mobile-card" data-category="${id}" data-index="${index}" onclick="openMobileCard('${id}', ${index})">
                     <img src="${img}" alt="${title}" width="500" height="350" loading="lazy"
-                        onerror="this.src='${FALLBACK_IMG}'">
+                        onerror="this.onerror=null;this.src='${fb}'">
                     <div class="info">
                         <h2>${title}</h2>
                         <span class="price"
-                            onclick="event.stopPropagation(); openMobileCard('${category}', ${index})">Buyurtma
+                            onclick="event.stopPropagation(); openMobileCard('${id}', ${index})">Buyurtma
                             Berish</span>
                     </div>
                 </div>`;
         }).join('');
+        return `
+    <div class="slider-wrapper category-page" id="${id}Page">
+        <div class="menu-container">
+            <h1 class="menu-title">${escapeHtml(categoryTitle(cat))}</h1>
+            <div class="mobile-cards-container" id="cards-${id}">${cards}</div>
+        </div>
+        <button class="back-btn" onclick="showMainPage()">Orqaga</button>
+    </div>`;
+    }).join('');
+
+    // Foydalanuvchi ochib turgan bo'lim bo'lsa, u saqlanadi; o'chirilgan bo'lsa, bosh sahifaga qaytamiz
+    if (activeId) {
+        const again = document.getElementById(activeId);
+        if (again) {
+            again.classList.add('active');
+        } else {
+            document.getElementById('mainPage').classList.add('active');
+        }
     }
 }
 
@@ -436,35 +549,26 @@ foodData = defaultFoodData;
 // Load menu data from API on page load
 loadMenuData();
 function openCategory(category) {
-     // Hamma sahifalarni yashirish
-     document.getElementById('mainPage').classList.remove('active');
-     document.getElementById('saladsPage').classList.remove('active');
-     document.getElementById('mains1Page').classList.remove('active');
-     document.getElementById('mains2Page').classList.remove('active');
-     document.getElementById('drinksPage').classList.remove('active');
- 
-     // Tanlangan sahifani ko'rsatish
-     document.getElementById(category + 'Page').classList.add('active');
- 
-     // Joriy bo'limni saqlash
-     currentCategory = category;
-     currentIndexCategory = 0;
- }
+    const page = document.getElementById(category + 'Page');
+    if (!page) { showMainPage(); return; }
+
+    // Hamma sahifalarni yashirish
+    document.getElementById('mainPage').classList.remove('active');
+    document.querySelectorAll('.category-page').forEach(p => p.classList.remove('active'));
+
+    // Tanlangan sahifani ko'rsatish
+    page.classList.add('active');
+
+    // Joriy bo'limni saqlash
+    currentCategory = category;
+    currentIndexCategory = 0;
+}
 
 // Bosh sahifani ko'rsatish
 function showMainPage() {
-      // Hamma category sahifalarini yashirish
-      document.getElementById('saladsPage').classList.remove('active');
-      document.getElementById('mains1Page').classList.remove('active');
-      document.getElementById('mains2Page').classList.remove('active');
-      document.getElementById('drinksPage').classList.remove('active');
- 
-      // Bosh sahifani ko'rsatish
-      document.getElementById('mainPage').classList.add('active');
- 
-      // Avtomatik aylanishni to'xtatish
-      // clearInterval(autoSlide);
- }
+    document.querySelectorAll('.category-page').forEach(p => p.classList.remove('active'));
+    document.getElementById('mainPage').classList.add('active');
+}
 
 // Slaydni ko'rsatish funksiyasi (category uchun)
 function showSlideCategory(index) {
@@ -512,16 +616,15 @@ function resetAutoSlideCategory() {
 function openFullscreen(category) {
     const items = foodData[category];
     const foodInfo = items[currentIndexCategory];
+    currentFoodInfo = foodInfo;
+    directOrderClientId = null;
 
     // Modal ma'lumotlarini to'ldirish
     const modalImg = document.getElementById('modalImg');
-    modalImg.src = foodInfo.image;
+    modalImg.src = foodInfo.image || fallbackImageFor(foodInfo.title, category);
     modalImg.alt = foodInfo.title;
     // Image error handling - show fallback
-    modalImg.onerror = function () {
-        this.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"%3E%3Crect fill="%23f0f0f0" width="300" height="200"/%3E%3Ctext fill="%23999" x="50%25" y="50%25" text-anchor="middle" dy=".3em" font-family="sans-serif" font-size="16"%3ERasm yuklanmadi%3C/text%3E%3C/svg%3E';
-        this.style.background = 'linear-gradient(135deg, #f0f0f0 0%25, #e0e0e0 100%25)';
-    };
+    modalImg.onerror = function () { this.onerror = null; this.src = fallbackImageFor(foodInfo.title, category); };
     document.getElementById('modalTitle').textContent = foodInfo.title;
     document.getElementById('modalDesc').textContent = foodInfo.description;
     document.getElementById('modalPrice').textContent = foodInfo.price;
@@ -568,16 +671,15 @@ function openFullscreen(category) {
 function openMobileCard(category, index) {
     const items = foodData[category];
     const foodInfo = items[index];
+    currentFoodInfo = foodInfo;
+    directOrderClientId = null;
 
     // Modal ma'lumotlarini to'ldirish
     const modalImg = document.getElementById('modalImg');
-    modalImg.src = foodInfo.image;
+    modalImg.src = foodInfo.image || fallbackImageFor(foodInfo.title, category);
     modalImg.alt = foodInfo.title;
     // Image error handling - show fallback
-    modalImg.onerror = function () {
-        this.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"%3E%3Crect fill="%23f0f0f0" width="300" height="200"/%3E%3Ctext fill="%23999" x="50%25" y="50%25" text-anchor="middle" dy=".3em" font-family="sans-serif" font-size="16"%3ERasm yuklanmadi%3C/text%3E%3C/svg%3E';
-        this.style.background = 'linear-gradient(135deg, #f0f0f0 0%25, #e0e0e0 100%25)';
-    };
+    modalImg.onerror = function () { this.onerror = null; this.src = fallbackImageFor(foodInfo.title, category); };
     document.getElementById('modalTitle').textContent = foodInfo.title;
     document.getElementById('modalDesc').textContent = foodInfo.description;
     document.getElementById('modalPrice').textContent = foodInfo.price;
@@ -657,6 +759,7 @@ function changeQuantity(delta) {
 
 // Hajm (size) tanlash funksiyasi
 function selectSize(size, foodInfo) {
+    if (!foodInfo && currentFoodInfo) foodInfo = currentFoodInfo;
     // Avval joriy itemni topish (agar foodInfo berilmagan bo'lsa)
     if (!foodInfo) {
         // currentCategory va currentIndexCategory dan olishga harakat qilamiz
@@ -737,54 +840,51 @@ function updateSizeButtons(foodInfo) {
         const btn = document.createElement('button');
         btn.className = 'size-btn';
         btn.dataset.size = key;
-        btn.textContent = `${data.desc} - ${data.price.toLocaleString('uz-UZ')} so'm`;
+        btn.textContent = `${data.desc} - ${fmtNum(data.price)} so'm`;
         btn.onclick = () => selectSize(key, foodInfo);
         sizeOptions.appendChild(btn);
     });
 }
 
+// Modaldagi tanlovni (hajm / og'irlik / miqdor) va BIRLIK narxini hisoblaydi.
+// Ilgari buyurtma "og'irlik"ni hisobga olmasdi, hajm (Butun/Yarim) Telegramga ketmasdi.
+function getModalSelection() {
+    const info = currentFoodInfo;
+    const qtyInput = document.getElementById('modalQuantity');
+    const quantity = parseInt(qtyInput ? qtyInput.value : 1, 10);
+    const sel = {
+        itemId: info && info.id ? info.id : null,
+        title: document.getElementById('modalTitle').textContent,
+        quantity, size: null, weight: null, variant: '', unitPrice: 0, error: null
+    };
+    if (isNaN(quantity) || quantity < 1) sel.error = 'Miqdorni faqat musbat sonlarda kiriting.';
+    else if (quantity > 99) sel.error = 'Miqdor 99 dan oshmasligi kerak.';
+
+    if (info && info.hasSizes && info.sizes && Object.keys(info.sizes).length) {
+        const btn = document.querySelector('.size-btn.selected');
+        const key = btn && info.sizes[btn.dataset.size] ? btn.dataset.size : Object.keys(info.sizes)[0];
+        sel.size = key;
+        sel.variant = info.sizes[key].desc || key;
+        sel.unitPrice = Number(info.sizes[key].price) || 0;
+    } else if (info && info.hasWeight && info.pricePerGram) {
+        const weight = parseInt(document.getElementById('modalWeight').value, 10);
+        const min = parseInt(info.minWeight, 10) || 100;
+        if (isNaN(weight) || weight < min) sel.error = sel.error || ("Og'irlik kamida " + min + " gramm bo'lishi kerak.");
+        sel.weight = isNaN(weight) ? 0 : weight;
+        sel.variant = sel.weight + ' g';
+        sel.unitPrice = Math.round(sel.weight * Number(info.pricePerGram));
+    } else {
+        const el = document.getElementById('modalPrice');
+        sel.unitPrice = parsePrice(info ? info.price : (el && el.dataset.basePrice) || '');
+    }
+    return sel;
+}
+
 // Modal narxini yangilash
 function updateModalPrice() {
-    const quantityInput = document.getElementById('modalQuantity');
-    const quantity = parseInt(quantityInput.value) || 1;
-
-    // Asosiy narxni olish: avval global, keyin dataset, oxirgi fallback foodData
-    let basePrice = 0;
-
-    if (baseProductPrice > 0) {
-        basePrice = baseProductPrice;
-    } else {
-        // dataset dan olish
-        const priceEl = document.getElementById('modalPrice');
-        if (priceEl && priceEl.dataset.basePrice) {
-            basePrice = parseInt(priceEl.dataset.basePrice.replace(/[^0-9]/g, ''));
-        }
-    }
-
-    // Og'irlik bo'lsa, narxni yangilash
-    const weightInput = document.getElementById('modalWeight');
-    if (weightInput) {
-        let weight = parseInt(weightInput.value) || 0;
-        const title = document.getElementById('modalTitle').textContent;
-        // Taomni topish
-        let foodInfo = null;
-        for (const cat in foodData) {
-            const found = foodData[cat].find(item => item.title === title);
-            if (found && found.hasWeight) {
-                foodInfo = found;
-                break;
-            }
-        }
-        if (foodInfo && foodInfo.pricePerGram) {
-            basePrice = weight * foodInfo.pricePerGram;
-        }
-    }
-
-    // Jami narx: asosiy narx * miqdor
-    const totalPrice = basePrice * quantity;
-
-    // Natijani ko'rsatish
-    document.getElementById('modalPrice').textContent = totalPrice.toLocaleString() + " so'm";
+    const sel = getModalSelection();
+    const qty = (isNaN(sel.quantity) || sel.quantity < 1) ? 1 : sel.quantity;
+    document.getElementById('modalPrice').textContent = fmtNum(sel.unitPrice * qty) + " so'm";
 }
 
 // Default hajmni o'rnatish
@@ -803,185 +903,113 @@ function updateWeightPrice() {
 
 
 
-// Buyurtma yuborish funksiyasi
-function submitOrder() {
-    console.log('submitOrder ishga tushdi');
+// ============================================
+// BUYURTMA YUBORISH
+// ============================================
+const ORDER_QUEUE_KEY = 'alsafar_order_queue';
 
-    const quantityInput = document.getElementById('modalQuantity');
-    if (!quantityInput) {
-        showToast('❌ Xato!', 'Miqdor input topilmadi', '#e74c3c');
-        return;
+function newClientOrderId() {
+    if (window.crypto && crypto.randomUUID) return 'o-' + crypto.randomUUID();
+    return 'o-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+function parseLocationFields(locationInfo) {
+    const out = { tableNumber: null, kabinaNumber: null, tabchaNumber: null, address: null };
+    if (locationInfo.includes('Stol raqami:')) out.tableNumber = locationInfo.replace('Stol raqami:', '').trim();
+    else if (locationInfo.includes('Kabina raqami:')) out.kabinaNumber = locationInfo.replace('Kabina raqami:', '').trim();
+    else if (locationInfo.includes('Tabchan raqami:')) out.tabchaNumber = locationInfo.replace('Tabchan raqami:', '').trim();
+    else out.address = locationInfo;
+    return out;
+}
+
+// price = BIRLIK narxi (ilgari jami narx yuborilib, server uni yana miqdorga ko'paytirardi)
+function orderItemFromSelection(sel) {
+    return {
+        itemId: sel.itemId, product: sel.title, size: sel.size, weight: sel.weight,
+        variant: sel.variant, quantity: sel.quantity, price: fmtNum(sel.unitPrice) + " so'm"
+    };
+}
+function orderItemFromCart(c) {
+    return {
+        itemId: c.itemId || null, product: c.title, size: c.size || null, weight: c.weight || null,
+        variant: c.variant || '', quantity: c.quantity, price: c.price
+    };
+}
+
+// Serverga yuborish. Natija: {ok, data} | {ok:false, network:true} | {ok:false, error, status}
+async function postOrder(orderData) {
+    let response;
+    try {
+        response = await fetch(getApiUrl() + '/api/order', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(orderData)
+        });
+    } catch (e) {
+        return { ok: false, network: true, error: "Internet bilan aloqa yo'q" };
     }
-    let quantity = parseInt(quantityInput.value);
+    let data = null;
+    try { data = await response.json(); } catch (e) { /* bo'sh javob */ }
+    if (response.ok && data && data.success) return { ok: true, data };
+    // Service Worker tarmoq uzilganda bo'sh 502 qaytaradi
+    const emptyGateway = response.status === 502 && !data;
+    return {
+        ok: false, status: response.status, network: emptyGateway,
+        error: (data && data.error) || ('Server xatosi (' + response.status + ')'), data
+    };
+}
 
-    // Miqdor tekshirish
-    if (isNaN(quantity) || quantity <= 0) {
-        showToast('❌ Xato!', 'Miqdorni faqat musbat sonlarda kiriting.', '#e74c3c');
-        return;
-    }
+function setOrderButtons(busy) {
+    ['orderBtn', 'checkoutBtn'].forEach(id => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.disabled = busy;
+        b.textContent = busy ? '⏳ Yuborilmoqda...' : '📦 Buyurtma berish';
+    });
+}
 
-    // Joylashuv ma'lumotlarini olish
-    let tableType = null, tableNumber = null, kabinaNumber = null, tabchaNumber = null;
-    const locationAddress = userLocation.address;
+// Modaldan to'g'ridan-to'g'ri buyurtma
+async function submitOrder() {
+    if (orderSubmitting) return;
+    const sel = getModalSelection();
+    if (sel.error) { showToast('❌ Xato!', sel.error, '#e74c3c'); return; }
+    if (!userLocation.address) { showToast('❌ Xato!', 'Iltimos, avval joylashuvni tanlang!', '#e74c3c'); return; }
 
-    if (locationAddress) {
-        if (locationAddress.includes('Stol raqami:')) {
-            tableType = 'stol';
-            tableNumber = locationAddress.replace('Stol raqami:', '').trim();
-        } else if (locationAddress.includes('Kabina raqami:')) {
-            tableType = 'kabina';
-            kabinaNumber = locationAddress.replace('Kabina raqami:', '').trim();
-        } else if (locationAddress.includes('Tabchan raqami:')) {
-            tableType = 'tabcha';
-            tabchaNumber = locationAddress.replace('Tabchan raqami:', '').trim();
-        } else {
-            tableType = 'address';
-        }
-    } else {
-        showToast('❌ Xato!', 'Iltimos, avval joylashuvni tanlang!', '#e74c3c');
-        return;
-    }
-
-    const title = document.getElementById('modalTitle').textContent;
-    const priceText = document.getElementById('modalPrice').textContent;
-
-    // Narxni to'g'ri hisoblash
-    let totalPriceText;
-    if (baseProductPrice > 0) {
-        const totalPrice = baseProductPrice * quantity;
-        totalPriceText = totalPrice.toLocaleString() + " so'm";
-    } else {
-        const basePrice = parseInt(priceText.replace(/[^0-9]/g, ''));
-        totalPriceText = basePrice.toLocaleString() + " so'm";
-    }
-
-    // Loading ko'rsatish
-    const orderBtn = document.getElementById('orderBtn');
-    if (orderBtn) orderBtn.textContent = '⏳ Yuborilmoqda...';
-
-    // Buyurtma ma'lumotlarini tayyorlash
-    console.log('Buyurtma tayyorlanmoqda:', { tableType, tableNumber, kabinaNumber, tabchaNumber, title, quantity });
-
+    const loc = parseLocationFields(userLocation.address);
+    if (!directOrderClientId) directOrderClientId = newClientOrderId();
     const orderData = {
-        items: [{
-            product: title,
-            quantity: quantity,
-            price: totalPriceText
-        }],
-        tableNumber: tableType === 'stol' ? tableNumber : null,
-        kabinaNumber: tableType === 'kabina' ? kabinaNumber : null,
-        tabchaNumber: tableType === 'tabcha' ? tabchaNumber : null,
-        address: tableType === 'address' ? locationAddress : null,
+        clientOrderId: directOrderClientId,
+        items: [orderItemFromSelection(sel)],
+        ...loc,
         timestamp: new Date().toISOString()
     };
+    const total = sel.unitPrice * sel.quantity;
+    const name = sel.variant ? sel.title + ' (' + sel.variant + ')' : sel.title;
 
-    console.log('Yuboriladigan data:', JSON.stringify(orderData));
+    orderSubmitting = true; setOrderButtons(true);
+    const result = await postOrder(orderData);
+    orderSubmitting = false; setOrderButtons(false);
 
-    // Serverga buyurtma yuborish
-    console.log('Buyurtma yuborilmoqda...');
-
-    // Vercel/Production yoki local server uchun URL
-    let apiUrl;
-    if (window.location.origin && window.location.origin !== 'null' && window.location.origin !== 'file://') {
-        apiUrl = window.location.origin + '/api/order';
+    if (result.ok) {
+        directOrderClientId = null;
+        closeFullscreen();
+        const where = loc.tabchaNumber ? 'Tabchan: ' + loc.tabchaNumber : loc.kabinaNumber ? 'Kabina: ' + loc.kabinaNumber
+            : loc.tableNumber ? 'Stol: ' + loc.tableNumber : 'Manzil: ' + loc.address;
+        showToast('✅ Buyurtmangiz qabul qilindi!', `🎉 Buyurtmangiz muvaffaqiyatli yuborildi!\n\n📦 Mahsulot: ${name}\n📊 Miqdor: ${sel.quantity}\n💰 Mahsulot narxi: ${fmtNum(total)} so'm\n📍 ${where}\n\n✨ Rahmat!`, '#27ae60', '🎉');
+    } else if (result.network) {
+        saveOrderToQueue(orderData);
+        directOrderClientId = null;
+        closeFullscreen();
+        showToast('📱 Internet yo\'q!', 'Buyurtmangiz saqlandi va internet tiklanganda avtomatik yuboriladi.', '#e67e22');
     } else {
-        // Local server uchun default port 3001
-        apiUrl = 'http://localhost:3001/api/order';
+        // Modal ochiq qoladi: qayta bosilsa o'sha clientOrderId ishlatiladi (dublikat bo'lmaydi)
+        showToast('⚠️ Buyurtma yuborilmadi', result.error, '#e74c3c');
     }
-    console.log('API URL:', apiUrl);
-
-    fetch(apiUrl, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(orderData)
-    })
-        .then(response => {
-            console.log('Response status:', response.status);
-            console.log('Response type:', response.headers.get('content-type'));
-
-            // Check if response is OK
-            if (!response.ok) {
-                return response.json().then(errData => {
-                    // Try to get error message from JSON response
-                    const errorMsg = errData.error || errData.message || 'Noma\'lum xatolik';
-                    throw new Error('Server xatosi (' + response.status + '): ' + errorMsg);
-                }).catch(jsonError => {
-                    // If JSON parsing fails, use text
-                    return response.text().then(text => {
-                        throw new Error('Server xatosi: ' + response.status + ' - ' + (text.substring(0, 100) || 'Unknown'));
-                    });
-                });
-            }
-
-            // Check content type
-            const contentType = response.headers.get('content-type');
-            if (!contentType || !contentType.includes('application/json')) {
-                return response.text().then(text => {
-                    throw new Error('Server JSON emas, HTML qaytaryapti. Server ishlamayotgan bolishi mumkin. Response: ' + text.substring(0, 200));
-                });
-            }
-
-            return response.json();
-        })
-        .then(data => {
-            // Buyurtma tugagandan so'ng tugma matnini qayta tiklaymiz
-            if (orderBtn) orderBtn.textContent = '📦 Buyurtma berish';
-
-            if (data.success) {
-                // Joylashuv matnini tayyorlash
-                let locationMsg = '';
-                if (tableType === 'tabcha') {
-                    locationMsg = 'Tabchan: ' + tabchaNumber;
-                } else if (tableType === 'kabina') {
-                    locationMsg = 'Kabina: ' + kabinaNumber;
-                } else if (tableType === 'stol') {
-                    locationMsg = 'Stol: ' + tableNumber;
-                } else {
-                    locationMsg = 'Manzil: ' + locationAddress;
-                }
-                showToast('✅ Buyurtmangiz qabul qilindi!', `🎉 Buyurtmangiz muvaffaqiyatli yuborildi!\n\n📦 Mahsulot: ${title}\n📊 Miqdor: ${quantity}\n💰 Jami narx: ${totalPriceText}\n📍 ${locationMsg}\n\n✨ Rahmat! Tez orada operator siz bilan bog'lanadi!`, '#27ae60', '🎉');
-            } else {
-                showToast('⚠️ Diqqat!', data.error || 'Buyurtma yuborishda xatolik yuz berdi.', '#e67e22');
-            }
-        })
-        .catch(error => {
-            if (orderBtn) orderBtn.textContent = '📦 Buyurtma berish';
-            console.error('Buyurtma yuborish xatosi:', error);
-
-            // Offline yoki server xatosini aniqlash
-            if (!navigator.onLine) {
-                // Offline holatda - buyurtmani saqlash
-                saveOrderToQueue(orderData);
-                showToast('📱 Offline holatda!', 'Internetga ulanish yo\'q. Buyurtmangiz saqlandi va internet tiklanganda avtomatik yuboriladi.', '#e67e22');
-            } else {
-                // Show actual error message from server
-                showToast('⚠️ Xatolik!', error.message, '#e74c3c');
-            }
-        });
-
-    closeFullscreen();
 }
 
 // ============================================
 // OFFLINE BUYURTMA QUEUE FUNKTSIYALARI
 // ============================================
-
-const ORDER_QUEUE_KEY = 'alsafar_order_queue';
-
-function saveOrderToQueue(orderData) {
-    try {
-        const queue = getOrderQueue();
-        queue.push(orderData);
-        localStorage.setItem(ORDER_QUEUE_KEY, JSON.stringify(queue));
-        console.log('Buyurtma queue ga saqlandi:', orderData);
-        // NOTE: Buyurtmalar onlayn bo'lganda processOrderQueue() tomonidan yuboriladi
-    } catch (error) {
-        console.error('Queue ga saqlash xatosi:', error);
-    }
-}
-
 function getOrderQueue() {
     try {
         const queue = localStorage.getItem(ORDER_QUEUE_KEY);
@@ -992,73 +1020,54 @@ function getOrderQueue() {
     }
 }
 
-function removeFromQueue(index) {
-    try {
-        const queue = getOrderQueue();
-        queue.splice(index, 1);
-        localStorage.setItem(ORDER_QUEUE_KEY, JSON.stringify(queue));
-    } catch (error) {
-        console.error('Queue dan olish xatosi:', error);
-    }
+function setOrderQueue(queue) {
+    try { localStorage.setItem(ORDER_QUEUE_KEY, JSON.stringify(queue)); } catch (e) { console.error('Queue saqlash xatosi:', e); }
 }
 
-async function processOrderQueue() {
+function saveOrderToQueue(orderData) {
+    if (!orderData.clientOrderId) orderData.clientOrderId = newClientOrderId();
     const queue = getOrderQueue();
-    if (queue.length === 0) {
-        console.log('Queue bo\'sh');
-        return;
-    }
-    console.log(`Queue da ${queue.length} ta buyurtma yuborilmoqda...`);
+    queue.push(orderData);
+    setOrderQueue(queue);
+    scheduleQueueRetry();
+}
 
-    // Vercel/Production yoki local server uchun URL
-    let apiUrl;
-    if (window.location.origin && window.location.origin !== 'null' && window.location.origin !== 'file://') {
-        apiUrl = window.location.origin + '/api/order';
-    } else {
-        apiUrl = 'http://localhost:3001/api/order';
-    }
-    const failedOrders = [];
-    for (let i = 0; i < queue.length; i++) {
-        const order = queue[i];
-        try {
-            const response = await fetch(apiUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(order)
-            });
-            const data = await response.json();
-            if (data.success) {
-                console.log(`Buyurtma ${i + 1} muvaffaqiyatli`);
-                removeFromQueue(i);
-                i--;
-            } else {
-                failedOrders.push(order);
-            }
-        } catch (error) {
-            console.error(`Buyurtma ${i + 1} xatosi:`, error);
-            failedOrders.push(order);
+let queueProcessing = false;
+let queueTimer = null;
+function scheduleQueueRetry() {
+    if (queueTimer || getOrderQueue().length === 0) return;
+    queueTimer = setTimeout(() => { queueTimer = null; processOrderQueue(); }, 30000);
+}
+
+// ILGARI: bu funksiya cheksiz aylanib, bir xil buyurtmani Telegramga qayta-qayta yuborishi mumkin edi.
+async function processOrderQueue() {
+    if (queueProcessing) return;
+    const queue = getOrderQueue();
+    if (queue.length === 0) return;
+    queueProcessing = true;
+
+    const remaining = [];
+    let sent = 0;
+    for (const order of queue) {
+        if (!order.clientOrderId) order.clientOrderId = newClientOrderId();
+        const r = await postOrder(order);
+        if (r.ok) {
+            sent++;
+        } else if (r.network || (r.status && r.status >= 500)) {
+            remaining.push(order); // keyinroq qayta uriniladi
+        } else {
+            showToast('⚠️ Offline buyurtma rad etildi', r.error, '#e74c3c'); // masalan, mahsulot tugagan
         }
     }
-    if (failedOrders.length > 0) {
-        localStorage.setItem(ORDER_QUEUE_KEY, JSON.stringify(failedOrders));
-    }
-    if (failedOrders.length === 0 && queue.length > 0) {
-        showToast('✅ Buyurtmalar yuborildi!', `Offline vaqtida saqlangan ${queue.length} ta buyurtma yuborildi!`, '#27ae60');
-    }
+    setOrderQueue(remaining);
+    queueProcessing = false;
+
+    if (sent > 0) showToast('✅ Buyurtmalar yuborildi!', `Saqlangan ${sent} ta buyurtma yuborildi!`, '#27ae60');
+    if (remaining.length > 0) scheduleQueueRetry();
 }
 
-window.addEventListener('online', () => {
-    console.log('Internet tiklandi, queue ishga tushirilmoqda...');
-    processOrderQueue();
-});
-
-window.addEventListener('load', () => {
-    const queue = getOrderQueue();
-    if (queue.length > 0 && navigator.onLine) {
-        console.log(`Queue da ${queue.length} ta buyurtma bor`);
-        processOrderQueue();
-    }
-});
+window.addEventListener('online', () => { processOrderQueue(); });
+window.addEventListener('load', () => { if (navigator.onLine) processOrderQueue(); });
 
 // ============================================
 // BILDIRISHNOMA FUNKTSIYASI
@@ -1156,68 +1165,49 @@ function closeLocationModal() {
 // ==================== SAVAT FUNKSIYALARI ====================
 // Modaldan savatga qo'shish
 function addToCartFromModal() {
-    var title = document.getElementById('modalTitle').textContent;
-    var price = document.getElementById('modalPrice').textContent;
-    var img = document.getElementById('modalImg').src;
-    var qty = parseInt(document.getElementById('modalQuantity').value);
+    const sel = getModalSelection();
+    if (sel.error) { showToast('❌ Xato!', sel.error, '#e74c3c'); return; }
+    const img = document.getElementById('modalImg').src;
 
-    if (isNaN(qty) || qty <= 0) {
-        showToast('❌ Xato!', 'Miqdorni to\'g\'ri kiriting', '#e74c3c');
-        return;
-    }
-
-    // Narxni son sifatida olish (birlik narxini olish uchun jami narxni miqdorga bo'lish)
-    var priceNum = Math.round(parseInt(price.replace(/[^0-9]/g, '')) / qty);
-    var unitPrice = priceNum.toLocaleString() + " so'm";
-
-    var item = {
-        id: Date.now(),
-        title: title,
-        price: unitPrice,
-        priceNum: priceNum,
-        quantity: qty,
-        image: img
-    };
-
-    // Mavjud itemni tekshirish
-    const existingItem = cart.find(c => c.title === item.title);
-    if (existingItem) {
-        existingItem.quantity += qty;
+    // Bir xil mahsulotning turli hajmi/og'irligi alohida qator bo'ladi
+    // (ilgari faqat nom bo'yicha birlashtirilib, narx noto'g'ri bo'lib qolardi)
+    const key = (sel.itemId || sel.title) + '|' + sel.variant;
+    const existing = cart.find(c => (c.key || c.title) === key);
+    if (existing) {
+        existing.quantity = Math.min(99, existing.quantity + sel.quantity);
     } else {
-        cart.push(item);
+        cart.push({
+            id: Date.now(), key, itemId: sel.itemId, title: sel.title, variant: sel.variant,
+            size: sel.size, weight: sel.weight,
+            price: fmtNum(sel.unitPrice) + " so'm", priceNum: sel.unitPrice,
+            quantity: sel.quantity, image: img
+        });
     }
-
     saveCart();
     updateCartBadge();
-    // Badge bounce animation
     const badge = document.getElementById('cartBadge');
     if (badge) {
         badge.classList.add('bounce');
         setTimeout(() => badge.classList.remove('bounce'), 400);
     }
-    showNotification(`${item.title} savatga qo'shildi!`);
+    showNotification(`${sel.title} savatga qo'shildi!`);
     closeFullscreen();
 }
 
 // Mahsulotni savatga qo'shish
 function addToCart(item, quantity = 1) {
-    const existingItem = cart.find(c => c.title === item.title);
+    const key = (item.id || item.title) + '|';
+    const existingItem = cart.find(c => (c.key || c.title) === key);
     if (existingItem) {
-        existingItem.quantity += quantity;
+        existingItem.quantity = Math.min(99, existingItem.quantity + quantity);
     } else {
-        const cartItem = {
-            id: Date.now(),
-            title: item.title,
-            price: item.price,
-            priceNum: parsePrice(item.price),
-            quantity: quantity,
-            image: item.image
-        };
-        cart.push(cartItem);
+        cart.push({
+            id: Date.now(), key, itemId: item.id || null, title: item.title, variant: '',
+            price: item.price, priceNum: parsePrice(item.price), quantity: quantity, image: item.image
+        });
     }
     saveCart();
     updateCartBadge();
-    // Badge bounce animation
     const badge = document.getElementById('cartBadge');
     if (badge) {
         badge.classList.add('bounce');
@@ -1254,7 +1244,7 @@ function parsePrice(priceStr) {
 
 // Narxni formatlash (so'm uchun)
 function formatPrice(price) {
-    return price.toLocaleString() + " so'm";
+    return fmtNum(price) + " so'm";
 }
 
 // Savatdagi mahsulotlarni chiqarish
@@ -1274,10 +1264,10 @@ function renderCartItems() {
         const itemTotal = item.priceNum * item.quantity;
         total += itemTotal;
         return `<div class="cart-item">
-            <img src="${item.image}" alt="${item.title}">
+            <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.title)}">
             <div class="cart-item-info">
-                <h3>${item.title}</h3>
-                <p>${item.price} x ${item.quantity}</p>
+                <h3>${escapeHtml(item.title)}${item.variant ? ' (' + escapeHtml(item.variant) + ')' : ''}</h3>
+                <p>${escapeHtml(item.price)} x ${item.quantity}</p>
                 <p class="item-total">Jami: ${formatPrice(itemTotal)}</p>
             </div>
             <div class="cart-quantity-controls">
@@ -1314,7 +1304,7 @@ function removeFromCart(id) {
 // Savatdagi miqdorni oshirish
 function increaseQuantity(id) {
     const item = cart.find(i => i.id === id);
-    if (item) {
+    if (item && item.quantity < 99) {
         item.quantity++;
         saveCart();
         updateCartBadge();
@@ -1350,6 +1340,7 @@ function clearCart() {
 
 // Savatni localStorage ga saqlash
 function saveCart() {
+    cartOrderClientId = null; // savat o'zgardi — yangi buyurtma identifikatori kerak
     localStorage.setItem('cart', JSON.stringify(cart));
 }
 
@@ -1413,119 +1404,46 @@ function checkout() {
     }
 }
 
-// Order processing after location is selected - send ALL cart items in a single order
-function processOrder(locationInfo, deliveryType) {
+// Savatdagi BARCHA mahsulotlar bitta buyurtmada yuboriladi
+async function processOrder(locationInfo, deliveryType) {
+    if (orderSubmitting) return;
     if (cart.length === 0) {
-        showToast('❌ Xato!', 'Savat bo\'sh!', '#e74c3c');
+        showToast('❌ Xato!', "Savat bo'sh!", '#e74c3c');
         return;
     }
-
-    // Determine table/kabina/tabcha numbers from location
-    let tableNumber = null, kabinaNumber = null, tabchaNumber = null, address = null;
-
-    if (locationInfo.includes('Stol raqami:')) {
-        tableNumber = locationInfo.replace('Stol raqami:', '').trim();
-    } else if (locationInfo.includes('Kabina raqami:')) {
-        kabinaNumber = locationInfo.replace('Kabina raqami:', '').trim();
-    } else if (locationInfo.includes('Tabchan raqami:')) {
-        tabchaNumber = locationInfo.replace('Tabchan raqami:', '').trim();
-    } else {
-        address = locationInfo;
-    }
-
-    // Create a single order with all cart items
+    const loc = parseLocationFields(locationInfo);
+    if (!cartOrderClientId) cartOrderClientId = newClientOrderId();
     const orderData = {
-        items: cart.map(item => ({
-            product: item.title,
-            quantity: item.quantity,
-            price: item.price
-        })),
-        tableNumber: tableNumber,
-        kabinaNumber: kabinaNumber,
-        tabchaNumber: tabchaNumber,
-        address: address,
+        clientOrderId: cartOrderClientId,
+        items: cart.map(orderItemFromCart),
+        ...loc,
         timestamp: new Date().toISOString()
     };
+    const count = cart.length;
 
-    // Vercel/Production yoki local server uchun URL
-    let apiUrl;
-    if (window.location.origin && window.location.origin !== 'null' && window.location.origin !== 'file://') {
-        apiUrl = window.location.origin + '/api/order';
+    orderSubmitting = true; setOrderButtons(true);
+    const result = await postOrder(orderData);
+    orderSubmitting = false; setOrderButtons(false);
+
+    if (result.ok) {
+        closeCart();
+        showToast('✅ Muvaffaqiyat!', `Barcha ${count} ta mahsulot bitta buyurtmada yuborildi!`, '#27ae60', '🎉');
+        cart = [];
+        saveCart();
+        updateCartBadge();
+        renderCartItems();
+    } else if (result.network) {
+        saveOrderToQueue(orderData);
+        cart = [];
+        saveCart();
+        updateCartBadge();
+        renderCartItems();
+        closeCart();
+        showToast('📱 Internet yo\'q!', 'Buyurtma saqlandi. Internet tiklanganda yuboriladi.', '#e67e22');
     } else {
-        apiUrl = 'http://localhost:3001/api/order';
+        // Savat saqlanadi, qayta bosilsa o'sha clientOrderId ishlatiladi
+        showToast('❌ Buyurtma yuborilmadi', result.error, '#e74c3c');
     }
-
-    // Show loading state
-    const orderBtn = document.getElementById('orderBtn');
-    if (orderBtn) orderBtn.textContent = '⏳ Yuborilmoqda...';
-
-    // Send single order
-    fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderData)
-    })
-        .then(response => {
-            if (!response.ok) {
-                return response.text().then(text => {
-                    throw new Error('Server xatosi: ' + response.status + ' - ' + (text.substring(0, 100) || 'Unknown'));
-                });
-            }
-
-            // Check content type
-            const contentType = response.headers.get('content-type');
-            if (!contentType || !contentType.includes('application/json')) {
-                return response.text().then(text => {
-                    throw new Error('Server JSON emas, HTML qaytaryapti. Server ishlamayotgan bolishi mumkin. Response: ' + text.substring(0, 200));
-                });
-            }
-
-            return response.json();
-        })
-        .then(data => {
-            if (orderBtn) orderBtn.textContent = '📦 Buyurtma berish';
-
-            if (data.success) {
-                closeCart();
-                showToast('✅ Muvaffaqiyat!', `Barcha ${cart.length} ta mahsulot bitta buyurtmada yuborildi!`, '#27ae60', '🎉');
-                // Clear cart after successful order
-                cart = [];
-                saveCart();
-                updateCartBadge();
-            } else {
-                showToast('⚠️ Xato!', data.error || 'Buyurtma yuborishda xatolik yuz berdi.', '#e67e22');
-            }
-        })
-        .catch(error => {
-            if (orderBtn) orderBtn.textContent = '📦 Buyurtma berish';
-            console.error('Buyurtma yuborish xatosi:', error);
-
-            // Offline holatda - saqlash
-            if (!navigator.onLine) {
-                // Save all cart items as a single order in queue for consistency
-                const orderData = {
-                    items: cart.map(item => ({
-                        product: item.title,
-                        quantity: item.quantity,
-                        price: item.price
-                    })),
-                    tableNumber: tableNumber,
-                    kabinaNumber: kabinaNumber,
-                    tabchaNumber: tabchaNumber,
-                    address: address,
-                    timestamp: new Date().toISOString(),
-                    offline: true
-                };
-                saveOrderToQueue(orderData);
-                showToast('📱 Offline!', 'Buyurtmalar saqlandi. Internet tiklanganda yuboriladi.', '#e67e22');
-                cart = [];
-                saveCart();
-                updateCartBadge();
-                closeCart();
-            } else {
-                showToast('❌ Xato!', 'Buyurtma yuborishda xatolik: ' + error.message, '#e74c3c');
-            }
-        });
 }
 
 // ==================== INITIAL LOCATION SELECTION ====================
@@ -1681,3 +1599,13 @@ document.addEventListener('DOMContentLoaded', () => {
             });
     }
 });
+
+// Miqdor qo'lda yozilganda ham narx yangilansin
+(function () {
+    const q = document.getElementById('modalQuantity');
+    if (q) q.addEventListener('input', updateModalPrice);
+})();
+
+// Admin panelda menyu o'zgarganda (qo'shish/o'chirish/tahrirlash) sayt qayta yuklanmasdan yangilansin
+setInterval(() => { if (!document.hidden && navigator.onLine) loadMenuData(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadMenuData(); });

@@ -3,7 +3,13 @@
     "builds": [
         {
             "src": "server.js",
-            "use": "@vercel/node"
+            "use": "@vercel/node",
+            "config": {
+                "includeFiles": [
+                    "public/**",
+                    "data/**"
+                ]
+            }
         }
     ],
     "routes": [
@@ -13,13 +19,14 @@
         },
         {
             "src": "/admin",
-            "dest": "/admin.html"
+            "dest": "/server.js"
         },
         {
             "src": "/sw.js",
             "headers": {
                 "Cache-Control": "no-cache, no-store, must-revalidate"
-            }
+            },
+            "continue": true
         },
         {
             "handle": "filesystem"

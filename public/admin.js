@@ -42,13 +42,34 @@ function getApiUrl() {
     return 'http://localhost:3001';
 }
 
+// ---- Buyurtma ko'rsatish yordamchilari ----
+function esc(v) {
+    return String(v === undefined || v === null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function money(n) { return Number(n || 0).toLocaleString('en-US') + " so'm"; }
+function orderPlace(o) {
+    if (o.tabchaNumber) return 'Tabchan: ' + o.tabchaNumber;
+    if (o.kabinaNumber) return 'Kabina: ' + o.kabinaNumber;
+    if (o.tableNumber) return 'Stol: ' + o.tableNumber;
+    return o.address || 'N/A';
+}
+// Yangi format: finalTotal / unitPrice; eski format: price (matn)
+function orderPriceText(o) {
+    if (o.finalTotal) return money(o.finalTotal);
+    return (o.items || []).map(i => i.price).filter(Boolean).join(', ') || 'N/A';
+}
+function orderTgBadge(o) {
+    if (o.telegramSent === false) return '<br><small style="color:#e74c3c">⚠️ botga yuborilmagan</small>';
+    return '';
+}
+
 async function apiRequest(endpoint, options = {}) {
     const url = `${getApiUrl()}${endpoint}`;
     
     // Always read session from localStorage for robustness
     const lsSession = localStorage.getItem('adminSession');
     const session = currentSession || lsSession;
-    console.log('[apiRequest] Endpoint:', endpoint, '| currentSession:', currentSession ? 'SET' : 'NULL', '| localStorage:', lsSession ? 'SET' : 'NULL', '| using:', session ? session.substring(0, 10) + '...' : 'NULL');
     
     const config = {
         ...options,
@@ -98,6 +119,75 @@ async function login(password) {
         showToast('✅ Tizimga muvaffaqiyatli kirdingiz!');
     } catch (error) {
         showLoginError(error.message);
+    }
+}
+
+// ============================================
+// PAROLNI BOSHQARISH
+// ============================================
+function togglePw(inputId, btn) {
+    const el = document.getElementById(inputId);
+    const show = el.type === 'password';
+    el.type = show ? 'text' : 'password';
+    btn.textContent = show ? '🙈' : '👁️';
+}
+
+async function loadPasswordInfo() {
+    const info = document.getElementById('passwordInfo');
+    const resetBtn = document.getElementById('pwResetBtn');
+    try {
+        const d = await apiRequest('/api/admin/password-info');
+        const when = d.changedAt ? ' (o\'zgartirilgan: ' + new Date(d.changedAt).toLocaleString('uz-UZ') + ')' : '';
+        info.textContent = d.source === 'custom'
+            ? 'Hozir panelda o\'rnatilgan parol ishlatilmoqda' + when + '.'
+            : 'Hozir .env dagi ADMIN_PASSWORD ishlatilmoqda. Pastdan yangi parol o\'rnatishingiz mumkin.';
+        if (!d.persistent) info.textContent += ' ⚠️ Vercel\'da parolni saqlash uchun KV/Redis ulang.';
+        resetBtn.disabled = d.source !== 'custom' || !d.envFallbackAvailable;
+        resetBtn.title = d.source !== 'custom' ? 'Panelda o\'rnatilgan parol yo\'q'
+            : (!d.envFallbackAvailable ? '.env da ADMIN_PASSWORD yo\'q — avval uni qo\'shing' : '');
+    } catch (e) {
+        info.textContent = 'Ma\'lumotni olib bo\'lmadi: ' + e.message;
+    }
+}
+
+function applyNewSession(data) {
+    if (data && data.session) {
+        currentSession = data.session;
+        localStorage.setItem('adminSession', data.session);
+        if (data.expires) localStorage.setItem('adminSessionExpires', data.expires);
+    }
+}
+
+async function changePassword() {
+    const cur = document.getElementById('pwCurrent').value;
+    const nw = document.getElementById('pwNew').value;
+    const rp = document.getElementById('pwRepeat').value;
+    if (!cur || !nw) { showToast('Joriy va yangi parolni kiriting', 'error'); return; }
+    if (nw.length < 6) { showToast('Yangi parol kamida 6 ta belgi bo\'lsin', 'error'); return; }
+    if (nw !== rp) { showToast('Yangi parollar bir xil emas', 'error'); return; }
+    try {
+        const data = await apiRequest('/api/admin/password', { method: 'POST', body: JSON.stringify({ currentPassword: cur, newPassword: nw }) });
+        applyNewSession(data);
+        ['pwCurrent', 'pwNew', 'pwRepeat'].forEach(id => { const e = document.getElementById(id); e.value = ''; e.type = 'password'; });
+        showToast('✅ Parol o\'zgartirildi!');
+        loadPasswordInfo();
+    } catch (e) {
+        showToast(e.message, 'error');
+    }
+}
+
+async function resetPassword() {
+    const cur = document.getElementById('pwCurrent').value;
+    if (!cur) { showToast('Avval "Joriy parol" maydoniga parolni kiriting', 'error'); return; }
+    if (!confirm('Panelda saqlangan parol o\'chiriladi va .env dagi ADMIN_PASSWORD ishlatiladi. Davom etasizmi?')) return;
+    try {
+        const data = await apiRequest('/api/admin/password/reset', { method: 'POST', body: JSON.stringify({ currentPassword: cur }) });
+        applyNewSession(data);
+        document.getElementById('pwCurrent').value = '';
+        showToast('✅ Saqlangan parol o\'chirildi (.env dagi parolga qaytildi)');
+        loadPasswordInfo();
+    } catch (e) {
+        showToast(e.message, 'error');
     }
 }
 
@@ -213,6 +303,9 @@ function showPage(pageName) {
         case 'orders':
             loadOrdersPage();
             break;
+        case 'settings':
+            loadPasswordInfo();
+            break;
     }
 }
 
@@ -231,7 +324,7 @@ async function loadDashboard() {
         
         for (const category in menuData.items) {
             totalItems += menuData.items[category].length;
-            availableItems += menuData.items[category].filter(item => item.available).length;
+            availableItems += menuData.items[category].filter(item => item.available !== false).length;
         }
         
         const totalCategories = Object.keys(menuData.categories || {}).length;
@@ -255,10 +348,10 @@ async function loadDashboard() {
             } else {
                 tbody.innerHTML = recentOrders.map(order => `
                     <tr>
-                        <td>${order.id?.slice(-8) || 'N/A'}</td>
-                        <td>${order.items?.[0]?.product || 'N/A'}</td>
-                        <td>${order.items?.[0]?.quantity || 0}</td>
-                        <td>${order.items?.[0]?.price || 'N/A'}</td>
+                        <td>${esc(order.id?.slice(-8) || 'N/A')}${orderTgBadge(order)}</td>
+                        <td>${esc(order.items?.map(i => i.product).join(', ') || 'N/A')}</td>
+                        <td>${esc(order.items?.map(i => i.quantity).join(', ') || '0')}</td>
+                        <td>${esc(orderPriceText(order))}</td>
                         <td>${order.timestamp ? new Date(order.timestamp).toLocaleString('uz-UZ') : 'N/A'}</td>
                         <td><span class="badge badge-${order.status === 'completed' ? 'success' : order.status === 'cancelled' ? 'danger' : 'warning'}">${order.status || 'kutilmoqda'}</span></td>
                     </tr>
@@ -286,7 +379,7 @@ async function loadMenuPage() {
         const tabsContainer = document.getElementById('menuTabs');
         tabsContainer.innerHTML = Object.keys(categoriesData).map(cat => `
             <button class="tab ${cat === currentCategory ? 'active' : ''}" data-category="${cat}" onclick="selectMenuCategory('${cat}')">
-                ${categoriesData[cat].name}
+                ${esc(categoriesData[cat].name)}
             </button>
         `).join('');
         
@@ -350,7 +443,7 @@ async function loadMenuItems(category) {
                                     `<div class="image-preview-placeholder">🍽️</div>`
                                 }
                             </td>
-                            <td><strong>${item.title}</strong></td>
+                            <td><strong>${esc(item.title)}</strong></td>
                             <td>${item.description?.slice(0, 50) || '-'}${item.description?.length > 50 ? '...' : ''}</td>
                             <td>${item.price}</td>
                             <td>
@@ -380,7 +473,7 @@ function openItemModal(itemId = null) {
     // Populate category select
     const categorySelect = document.getElementById('itemCategory');
     categorySelect.innerHTML = Object.keys(categoriesData).map(cat => 
-        `<option value="${cat}">${categoriesData[cat].name}</option>`
+        `<option value="${esc(cat)}">${esc(categoriesData[cat].name)}</option>`
     ).join('');
     
     if (itemId) {
@@ -542,7 +635,7 @@ async function loadCategoriesPage() {
             return `
                 <tr>
                     <td><code>${id}</code></td>
-                    <td>${cat.icon} ${cat.name}</td>
+                    <td>${esc(cat.icon)} ${esc(cat.name)}</td>
                     <td>${cat.icon}</td>
                     <td>${itemCount}</td>
                     <td>
@@ -623,7 +716,7 @@ function editCategory(categoryId) {
 }
 
 async function deleteCategory(categoryId) {
-    if (!confirm('Haqiqatan ham bu kategoriyani o\'chirmoqchimisiz? Bunga tegishli barcha mahsulotlar o\'chiriladi!')) {
+    if (!confirm('Haqiqatan ham bu kategoriyani o\'chirmoqchimisiz? Bunga tegishli barcha mahsulotlar ham o\'chiriladi va saytdagi menyudan yo\'qoladi!')) {
         return;
     }
     
@@ -659,11 +752,11 @@ async function loadOrdersPage() {
         
         tbody.innerHTML = ordersData.slice().reverse().map(order => `
             <tr>
-                <td><code>${order.id?.slice(-8) || 'N/A'}</code></td>
-                <td>${order.items?.map(i => i.product).join(', ') || 'N/A'}</td>
-                <td>${order.items?.map(i => i.quantity).join(', ') || '0'}</td>
-                <td>${order.items?.map(i => i.price).join(', ') || 'N/A'}</td>
-                <td>${order.address || order.tableNumber || order.kabinaNumber || order.tabchaNumber || 'N/A'}</td>
+                <td><code>${esc(order.id?.slice(-8) || 'N/A')}</code>${orderTgBadge(order)}</td>
+                <td>${order.items?.map(i => esc(i.product)).join('<br>') || 'N/A'}</td>
+                <td>${order.items?.map(i => esc(i.quantity)).join('<br>') || '0'}</td>
+                <td>${esc(orderPriceText(order))}</td>
+                <td>${esc(orderPlace(order))}</td>
                 <td>${order.timestamp ? new Date(order.timestamp).toLocaleString('uz-UZ') : 'N/A'}</td>
                 <td>
                     <select onchange="updateOrderStatus('${order.id}', this.value)" style="padding: 4px 8px; background: var(--input-bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px;">
@@ -674,6 +767,7 @@ async function loadOrdersPage() {
                     </select>
                 </td>
                 <td>
+                    ${order.telegramSent === false ? `<button class="btn btn-sm btn-secondary" title="Botga qayta yuborish" onclick="resendOrder('${order.id}')">🔁</button>` : ''}
                     <button class="btn btn-sm btn-secondary" onclick="viewOrder('${order.id}')">👁️</button>
                     <button class="btn btn-sm btn-danger" onclick="deleteOrder('${order.id}')">🗑️</button>
                 </td>
@@ -710,6 +804,16 @@ async function deleteOrder(orderId) {
     }
 }
 
+async function resendOrder(orderId) {
+    try {
+        await apiRequest(`/api/admin/orders/${orderId}/resend`, { method: 'POST' });
+        showToast('✅ Buyurtma botga yuborildi!');
+        loadOrdersPage();
+    } catch (error) {
+        showToast('Yuborib bo\'lmadi: ' + error.message, 'error');
+    }
+}
+
 function viewOrder(orderId) {
     const order = ordersData.find(o => o.id === orderId);
     if (!order) return;
@@ -718,9 +822,11 @@ function viewOrder(orderId) {
 Buyurtma ma'lumotlari:
 ━━━━━━━━━━━━━━━━━━
 ID: ${order.id}
-Mahsulot: ${order.items?.map(i => `${i.product} x${i.quantity}`).join('\n') || 'N/A'}
-Narx: ${order.items?.map(i => i.price).join(', ') || 'N/A'}
-Joylashuv: ${order.address || order.tableNumber || order.kabinaNumber || order.tabchaNumber || 'N/A'}
+Mahsulotlar:
+${order.items?.map(i => `  • ${i.product} × ${i.quantity}` + (i.lineTotal ? ` = ${money(i.lineTotal)}` : '')).join('\n') || 'N/A'}
+Jami: ${orderPriceText(order)}${order.serviceFee ? ` (xizmat haqi ${money(order.serviceFee)} bilan)` : ''}
+Joylashuv: ${orderPlace(order)}
+Telegram: ${order.telegramSent === false ? 'YUBORILMAGAN (' + (order.telegramError || 'xato') + ')' : 'yuborilgan'}
 Vaqt: ${order.timestamp ? new Date(order.timestamp).toLocaleString('uz-UZ') : 'N/A'}
 Holat: ${order.status || 'kutilmoqda'}
     `.trim();

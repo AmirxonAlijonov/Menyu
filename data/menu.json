@@ -5,9 +5,9 @@
         "id": "salad_1",
         "title": "Chiroqchi Salati",
         "description": "Yangi sabzavotlar, pyuresi, tuxum va maxsus french sousi bilan.",
-        "price": "20,000 som",
+        "price": "20,000 so'm",
         "priceValue": 20000,
-        "image": "https://api.silkphoto.uz/storage/ResourceThumbnail/c47ad3b4-fc99-4df6-a580-0b623ee89b41/YzQ3YWQzYjQtZmM5OS00ZGY2LWE1ODAtMGI2MjNlZTg5YjQxLTE3MzY5NTEyNTc=.webp",
+        "image": "/images/salad_1.jpg",
         "hasSizes": false,
         "hasWeight": false,
         "available": true
@@ -18,7 +18,7 @@
         "description": "Yangi sabzavotlar: pomidor, bodring, ko'katlar va zaytun moyi.",
         "price": "15,000 so'm",
         "priceValue": 15000,
-        "image": "https://shar-shara.ru/wp-content/uploads/2024/10/IMG_0254.jpg",
+        "image": "/images/salad_3.jpg",
         "hasSizes": false,
         "hasWeight": false,
         "available": true
@@ -29,7 +29,7 @@
         "description": "Achchiq va shirin ta'mli salad: qizilmiya, cho'chqa, pomidor va maxsus sous.",
         "price": "15,000 so'm",
         "priceValue": 15000,
-        "image": "https://avatars.mds.yandex.net/get-vertis-journal/4220003/e733d115-1f98-45da-9e28-9f1ba3520354.jpeg/1600x1600",
+        "image": "/images/salad_4.webp",
         "hasSizes": false,
         "hasWeight": false,
         "available": true
@@ -40,14 +40,15 @@
         "description": "Aysberg salat barglari, grilda pishirilgan yumshoq tovuq filyasi, cherri pomidorlari, qarsillama suxariklar va klassik Sezar sousi. Ustidan parmezan pishlog‘i sepiladi.",
         "price": "30,000 so'm",
         "priceValue": 30000,
-        "image": "https://tavsiyalar.uz/wp-content/uploads/2021/11/Sezar-salat.jpg",
+        "image": "/images/salads_1787820609681.jpg",
         "hasSizes": false,
         "sizes": {},
         "hasWeight": false,
         "baseWeight": 1000,
         "pricePerGram": 0,
         "minWeight": 300,
-        "available": true
+        "available": true,
+        "imageSource": "https://tavsiyalar.uz/wp-content/uploads/2021/11/Sezar-salat.jpg"
       }
     ],
     "mains1": [
@@ -57,7 +58,7 @@
         "description": "Go'shtni uzoq vaqt davomida qaynatib tayyorlangan to'qimali sho'rva.",
         "price": "40,000 so'm",
         "priceValue": 40000,
-        "image": "https://zira.uz/wp-content/uploads/2020/08/kai--natma-shurpa.jpg",
+        "image": "/images/main1_1.jpg",
         "hasSizes": true,
         "sizes": {
           "Butun": {
@@ -78,7 +79,7 @@
         "description": "Grechka yoki sovuq - go'sht va sabzavotlar bilan tayyorlangan mazali taom.",
         "price": "40,000 so'm",
         "priceValue": 40000,
-        "image": "https://mf.b37mrtl.ru/rbthmedia/images/2021.01/original/6011771d85600a5ea5564c98.jpg",
+        "image": "/images/main1_2.jpg",
         "hasSizes": true,
         "sizes": {
           "Butun": {
@@ -91,7 +92,8 @@
           }
         },
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://mf.b37mrtl.ru/rbthmedia/images/2021.01/original/6011771d85600a5ea5564c98.jpg"
       },
       {
         "id": "main1_3",
@@ -99,7 +101,7 @@
         "description": "Ko'zada tayyorlangan go'sht va sabzavotli an'anaviy sho'rva.",
         "price": "80,000 so'm",
         "priceValue": 80000,
-        "image": "https://zira.uz/wp-content/uploads/2018/08/lg-schurpa-2.jpg",
+        "image": "/images/main1_3.jpg",
         "hasSizes": true,
         "sizes": {
           "Butun": {
@@ -112,7 +114,8 @@
           }
         },
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://zira.uz/wp-content/uploads/2018/08/lg-schurpa-2.jpg"
       },
       {
         "id": "main1_4",
@@ -120,7 +123,7 @@
         "description": "Tushonka go'shtidan tayyorlangan mazali va to'qimali sho'rva. An'anaviy usulda pishiriladi.",
         "price": "40,000 so'm",
         "priceValue": 40000,
-        "image": "https://www.gazeta.uz/media/img/2021/10/zlqzJT16355047115889_l.jpg",
+        "image": "/images/main1_4.jpg",
         "hasSizes": true,
         "sizes": {
           "Butun": {
@@ -133,7 +136,8 @@
           }
         },
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://www.gazeta.uz/media/img/2021/10/zlqzJT16355047115889_l.jpg"
       }
     ],
     "mains2": [
@@ -141,15 +145,16 @@
         "id": "main2_1",
         "title": "Jiz",
         "description": "Mol go'shtidan tayyorlangan mazali taom. Qiyma go'sht, piyoz va maxsus ziravorlar bilan.",
-        "price": "260,000 so'm",
-        "priceValue": 260000,
-        "image": "https://adrastravel.com/wp-content/uploads/2023/04/jiz.jpg",
+        "price": "280,000 so'm",
+        "priceValue": 280000,
+        "image": "/images/main2_1.jpg",
         "hasSizes": false,
         "hasWeight": true,
         "baseWeight": 1000,
         "pricePerGram": 260,
         "minWeight": 300,
-        "available": true
+        "available": true,
+        "imageSource": "https://adrastravel.com/wp-content/uploads/2023/04/jiz.jpg"
       },
       {
         "id": "main2_2",
@@ -157,7 +162,7 @@
         "description": "Butun tovuqni yog'da press bilan bosib tayyorlangan shirali va mazali taom.",
         "price": "60,000 so'm",
         "priceValue": 60000,
-        "image": "https://images.getrecipekit.com/20240403145433-tabaka-for-card.jpg?aspect_ratio=16:9&quality=90&",
+        "image": "/images/main2_2.jpg",
         "hasSizes": true,
         "sizes": {
           "Butun": {
@@ -178,7 +183,7 @@
         "description": "Mazali jo'ja go'shti. Turli xil ziravorlar bilan tayyorlangan.",
         "price": "50,000 so'm",
         "priceValue": 50000,
-        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTiMBMYHjWzW8ml6KHwS5iPJr1xCmmf9pzpAxx2xCdtXQBH2XQXVLM-n8m3&s=10",
+        "image": "/images/main2_3.jpg",
         "hasSizes": true,
         "sizes": {
           "Butun": {
@@ -191,21 +196,23 @@
           }
         },
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTiMBMYHjWzW8ml6KHwS5iPJr1xCmmf9pzpAxx2xCdtXQBH2XQXVLM-n8m3&s=10"
       },
       {
         "id": "main2_4",
         "title": "Vag'ori",
         "description": "An'anaviy oshpazlik usulida tayyorlangan mazali Vag'ori taomi. Go'sht va sabzavotlar bilan pishiriladi.",
-        "price": "260,000 so'm",
-        "priceValue": 260000,
-        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSlYjrX2TZPKi5lhLkyTGO6RwbqlRk_EvyNlQ&s",
+        "price": "280,000 so'm",
+        "priceValue": 280000,
+        "image": "/images/main2_4.jpg",
         "hasSizes": false,
         "hasWeight": true,
         "baseWeight": 1000,
         "pricePerGram": 260,
         "minWeight": 300,
-        "available": true
+        "available": true,
+        "imageSource": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSlYjrX2TZPKi5lhLkyTGO6RwbqlRk_EvyNlQ&s"
       },
       {
         "id": "main2_5",
@@ -213,27 +220,29 @@
         "description": "Maxsus marinadlangan qovurilgan tovuq va qovurilgan kartoshka (fri) bilan. KFS - mashhur fast food taomi.",
         "price": "80,000 so'm",
         "priceValue": 80000,
-        "image": "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=800",
+        "image": "/images/main2_5.jpg",
         "hasSizes": false,
         "hasWeight": true,
         "baseWeight": 1000,
         "pricePerGram": 80,
         "minWeight": 300,
-        "available": true
+        "available": true,
+        "imageSource": "https://images.unsplash.com/photo-1626082927389-6cd097cdc6ec?w=800"
       },
       {
         "id": "main2_6",
         "title": "Mol Go'shtli Barbekyu",
         "description": "Mol go'shtini maxsus barbekyu sousi bilan grillda pishirilgan mazali taom.",
-        "price": "260,000 so'm",
-        "priceValue": 260000,
-        "image": "https://img.theepochtimes.com/assets/uploads/2021/05/31/shutterstock_1828017947-1-1080x720.jpg",
+        "price": "280,000 so'm",
+        "priceValue": 280000,
+        "image": "/images/main2_6.jpg",
         "hasSizes": false,
         "hasWeight": true,
         "baseWeight": 1000,
         "pricePerGram": 260,
         "minWeight": 300,
-        "available": true
+        "available": true,
+        "imageSource": "https://img.theepochtimes.com/assets/uploads/2021/05/31/shutterstock_1828017947-1-1080x720.jpg"
       },
       {
         "id": "main2_7",
@@ -241,13 +250,14 @@
         "description": "Tovuq go'shtini maxsus barbekyu sousi bilan grillda pishirilgan mazali taom.",
         "price": "60,000 so'm",
         "priceValue": 60000,
-        "image": "https://img.freepik.com/premium-photo/chicken-legs-grill_165536-9962.jpg",
+        "image": "/images/main2_7.jpg",
         "hasSizes": false,
         "hasWeight": true,
         "baseWeight": 1000,
         "pricePerGram": 60,
         "minWeight": 300,
-        "available": true
+        "available": true,
+        "imageSource": "https://img.freepik.com/premium-photo/chicken-legs-grill_165536-9962.jpg"
       },
       {
         "id": "main2_8",
@@ -255,7 +265,7 @@
         "description": "Maxsus marinadlangan mol go'shtidan tayyorlangan shirali shashlik. Uzun vaqt davomida kokilarda pishiriladi va ajoyib ta'mga ega bo'ladi.",
         "price": "35,000 so'm",
         "priceValue": 35000,
-        "image": "https://back.baxtrestoran.uz/storage/Product/64/image_path/693ae16867ca0_original.webp",
+        "image": "/images/main2_8.jpg",
         "hasSizes": false,
         "hasWeight": false,
         "available": true
@@ -266,10 +276,11 @@
         "description": "Maxsus marinadlangan qo'y go'shtidan tayyorlangan shirali shashlik. Uzun vaqt davomida kokilarda pishiriladi va ajoyib ta'mga ega bo'ladi.",
         "price": "40,000 so'm",
         "priceValue": 40000,
-        "image": "https://i.ytimg.com/vi/6GCe_xxk0pM/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLAZ_MsmpVmsSyEyLvUEbqspRr8Jow",
+        "image": "/images/main2_9.jpg",
         "hasSizes": false,
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://i.ytimg.com/vi/6GCe_xxk0pM/hq720.jpg?sqp=-oaymwEhCK4FEIIDSFryq4qpAxMIARUAAAAAGAElAADIQj0AgKJD&rs=AOn4CLAZ_MsmpVmsSyEyLvUEbqspRr8Jow"
       },
       {
         "id": "main2_10",
@@ -277,24 +288,26 @@
         "description": "G'ijduvon usulida tayyorlangan qiyma go'sht shashlik. Maxsus ziravorlar bilan marinadlangan va kokilarda pishirilgan mazali taom.",
         "price": "30,000 so'm",
         "priceValue": 30000,
-        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTV9z348_d950o5KDWK2SDrm65q8TUxne0WYSaNoZVZOU1qVGW2kt6ThX_S&s=10",
+        "image": "/images/main2_10.jpg",
         "hasSizes": false,
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTV9z348_d950o5KDWK2SDrm65q8TUxne0WYSaNoZVZOU1qVGW2kt6ThX_S&s=10"
       },
       {
         "id": "main2_11",
         "title": "Mol Go'shtli Qozon Kabob",
         "description": "Qozonda pishirilgan mol go'shtli mazali kabob. Sabzavotlar va maxsus ziravorlar bilan.",
-        "price": "260,000 so'm",
-        "priceValue": 260000,
-        "image": "https://makepedia.uz/wp-content/uploads/2018/04/qozon-kabob.jpg",
+        "price": "280,000 so'm",
+        "priceValue": 280000,
+        "image": "/images/main2_11.jpg",
         "hasSizes": false,
         "hasWeight": true,
         "baseWeight": 1000,
         "pricePerGram": 260,
         "minWeight": 300,
-        "available": true
+        "available": true,
+        "imageSource": "https://makepedia.uz/wp-content/uploads/2018/04/qozon-kabob.jpg"
       },
       {
         "id": "main2_12",
@@ -302,7 +315,7 @@
         "description": "Go'sht va sabzavotlar bilan tayyorlangan an'anaviy O'zbek taomi. Bug'da pishiriladi.",
         "price": "9,000 so'm",
         "priceValue": 9000,
-        "image": "https://petersfoodadventures.com/wp-content/uploads/2016/05/Manti-Russian.png",
+        "image": "/images/main2_12.jpg",
         "hasSizes": false,
         "hasWeight": false,
         "available": true
@@ -313,9 +326,25 @@
         "description": "Tandirda pishirilgan go'shtli an'anaviy somsa.",
         "price": "20,000 so'm",
         "priceValue": 20000,
-        "image": "https://pbs.twimg.com/media/Gd30LNDawAA2y_p.jpg",
+        "image": "/images/main2_13.jpg",
         "hasSizes": false,
         "hasWeight": false,
+        "available": true,
+        "imageSource": "https://pbs.twimg.com/media/Gd30LNDawAA2y_p.jpg"
+      },
+      {
+        "id": "mains2_1796586179039",
+        "title": "Tandir Somsa Kichigi",
+        "description": "Tandirda pishirilgan an'anaviy taom",
+        "price": "10,000 so'm",
+        "priceValue": 10000,
+        "image": "/images/main2_13.jpg",
+        "hasSizes": false,
+        "sizes": {},
+        "hasWeight": false,
+        "baseWeight": 1000,
+        "pricePerGram": 0,
+        "minWeight": 300,
         "available": true
       }
     ],
@@ -326,7 +355,7 @@
         "description": "Gazli ichimlik. Sovuq va tetiklashtiruvchi ichimlik.",
         "price": "17,000 so'm",
         "priceValue": 17000,
-        "image": "https://images.unsplash.com/photo-1554866585-cd94860890b7?w=800&q=80",
+        "image": "/images/drink_1.jpg",
         "hasSizes": true,
         "sizes": {
           "1.5l": {
@@ -343,7 +372,8 @@
           }
         },
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://images.unsplash.com/photo-1554866585-cd94860890b7?w=800&q=80"
       },
       {
         "id": "drink_2",
@@ -351,10 +381,11 @@
         "description": "Issiq yashil choy limon va asal bilan. Bu ichimlik sog'liq uchun juda foydali va tetiklashtiradi.",
         "price": "3,000 so'm",
         "priceValue": 3000,
-        "image": "https://homiladorlik.uz/wp-content/uploads/2022/05/kok-choy.webp",
+        "image": "/images/drink_2.webp",
         "hasSizes": false,
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://homiladorlik.uz/wp-content/uploads/2022/05/kok-choy.webp"
       },
       {
         "id": "drink_3",
@@ -362,7 +393,7 @@
         "description": "Gazli apelsinli ichimlik. Mashhur va tetiklashtiruvchi ichimlik.",
         "price": "17,000 so'm",
         "priceValue": 17000,
-        "image": "https://rstrading.co/cdn/shop/files/b2f5b25daeb2a66a5b15cc1ee76fece2.jpg?v=1729347644",
+        "image": "/images/drink_3.jpg",
         "hasSizes": true,
         "sizes": {
           "1.5l": {
@@ -379,7 +410,8 @@
           }
         },
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://rstrading.co/cdn/shop/files/b2f5b25daeb2a66a5b15cc1ee76fece2.jpg?v=1729347644"
       },
       {
         "id": "drink_4",
@@ -387,7 +419,7 @@
         "description": "Gazli ichimlik. Mashhur va tetiklashtiruvchi ichimlik.",
         "price": "17,000 so'm",
         "priceValue": 17000,
-        "image": "https://sigemart.com/cdn/shop/files/N21.5_27699102-0adf-4bcc-bfdf-009ad3f0f7bd.jpg?v=1764691111",
+        "image": "/images/drink_4.jpg",
         "hasSizes": true,
         "sizes": {
           "1.5l": {
@@ -404,7 +436,8 @@
           }
         },
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://sigemart.com/cdn/shop/files/N21.5_27699102-0adf-4bcc-bfdf-009ad3f0f7bd.jpg?v=1764691111"
       },
       {
         "id": "drink_5",
@@ -412,10 +445,11 @@
         "description": "Issiq qora choy suty bilan. An'anaviy ichimlik.",
         "price": "5,000 so'm",
         "priceValue": 5000,
-        "image": "https://xabar.uz/static/crop/1/2/736_736_95_1223447726.jpg",
+        "image": "/images/drink_5.jpg",
         "hasSizes": false,
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://xabar.uz/static/crop/1/2/736_736_95_1223447726.jpg"
       },
       {
         "id": "drink_6",
@@ -423,7 +457,7 @@
         "description": "Maxsus tayyorlangan limonli choy - yangi limon va choy bilan tayyorlangan.",
         "price": "20,000 so'm",
         "priceValue": 20000,
-        "image": "https://data.daryo.uz/media/2022/11/photo_2022-11-19_11-17-09.jpg",
+        "image": "/images/drink_6.webp",
         "hasSizes": false,
         "hasWeight": false,
         "available": true
@@ -434,10 +468,11 @@
         "description": "Tabiiy meva sharbati - aralash mevalar.",
         "price": "20,000 so'm",
         "priceValue": 20000,
-        "image": "https://naturaljuice.uz/wp-content/uploads/2025/08/%D0%9C%D1%83%D0%BB%D1%8C%D1%82%D0%B8%D1%84%D1%80%D1%83%D0%BA%D1%82.png",
+        "image": "/images/drink_7.png",
         "hasSizes": false,
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://naturaljuice.uz/wp-content/uploads/2025/08/%D0%9C%D1%83%D0%BB%D1%8C%D1%82%D0%B8%D1%84%D1%80%D1%83%D0%BA%D1%82.png"
       },
       {
         "id": "drink_8",
@@ -445,7 +480,7 @@
         "description": "Gazli limonato ichimlik. Sovuq va tetiklashtiruvchi ichimlik.",
         "price": "17,000 so'm",
         "priceValue": 17000,
-        "image": "https://www.shutterstock.com/image-photo/poznan-pol-apr-02-2025-260nw-2611900329.jpg",
+        "image": "/images/drink_8.jpg",
         "hasSizes": true,
         "sizes": {
           "1.5l": {
@@ -462,43 +497,8 @@
           }
         },
         "hasWeight": false,
-        "available": true
-      },
-      {
-        "id": "drink_9",
-        "title": "Lipton",
-        "description": "Lipton choy. Issiq va sovuq variantlarda mavjud.",
-        "price": "12,000 so'm",
-        "priceValue": 12000,
-        "image": "https://images.uzum.uz/d38ggdniub30vbrv2o4g/original.jpg",
-        "hasSizes": false,
-        "hasWeight": false,
-        "available": true
-      },
-      {
-        "id": "drink_10",
-        "title": "Fuse Tea",
-        "description": "Fuse Tea ichimligi. Turli xil ta'm variantlari.",
-        "price": "15,000 so'm",
-        "priceValue": 15000,
-        "image": "https://img.fix-price.com/insecure/rs:fit:800:800/plain/bit/_marketplace/images/origin/8d/8dff92def967b2dd5f238695c5877501.jpg",
-        "hasSizes": true,
-        "sizes": {
-          "1.5l": {
-            "price": 15000,
-            "desc": "1.5 litr"
-          },
-          "1l": {
-            "price": 12000,
-            "desc": "1 litr"
-          },
-          "0.5l": {
-            "price": 8000,
-            "desc": "0.5 litr"
-          }
-        },
-        "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://www.shutterstock.com/image-photo/poznan-pol-apr-02-2025-260nw-2611900329.jpg"
       },
       {
         "id": "drink_11",
@@ -506,10 +506,11 @@
         "description": "Chortoq ichimligi. Mazali va tetiklashtiruvchi ichimlik.",
         "price": "15,000 so'm",
         "priceValue": 15000,
-        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQS5GyZ0N0_1dD3rAhe3vTvLUW0rIyVWxM5ryTy86FpGjovOlFRWLRgAQ1y&s=10",
+        "image": "/images/drink_11.jpg",
         "hasSizes": false,
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQS5GyZ0N0_1dD3rAhe3vTvLUW0rIyVWxM5ryTy86FpGjovOlFRWLRgAQ1y&s=10"
       },
       {
         "id": "drink_12",
@@ -517,7 +518,7 @@
         "description": "Qatiq. Yog'li va foydali ichimlik.",
         "price": "5,000 so'm",
         "priceValue": 5000,
-        "image": "https://data.daryo.uz/media/cache/2018/03/b6189afe6f9513c214f7aeeed87920fe-640x425.jpg",
+        "image": "/images/drink_12.webp",
         "hasSizes": false,
         "hasWeight": false,
         "available": true
@@ -528,7 +529,7 @@
         "description": "Gazli suv. Tetiklashtiruvchi va sovuq ichimlik.",
         "price": "5,000 so'm",
         "priceValue": 5000,
-        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT39jy3EVzgwDxl2GJmJJZSf3bBD_qr7WiNpyQ9vptd54PJEmtheR-tnZY&s=10",
+        "image": "/images/drink_14.jpg",
         "hasSizes": true,
         "sizes": {
           "1l": {
@@ -541,7 +542,8 @@
           }
         },
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT39jy3EVzgwDxl2GJmJJZSf3bBD_qr7WiNpyQ9vptd54PJEmtheR-tnZY&s=10"
       },
       {
         "id": "drink_15",
@@ -549,10 +551,11 @@
         "description": "Gazsiz suv. Tabiiy va toza ichimlik.",
         "price": "5,000 so'm",
         "priceValue": 5000,
-        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS6obLN0Bw0xWabzQOGpXmWiTMD9WV8FDy_BTQq9e0evVYePY6FnojCI-8&s=10",
+        "image": "/images/drink_15.jpg",
         "hasSizes": false,
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS6obLN0Bw0xWabzQOGpXmWiTMD9WV8FDy_BTQq9e0evVYePY6FnojCI-8&s=10"
       },
       {
         "id": "drink_16",
@@ -560,10 +563,11 @@
         "description": "Ayron. Yog'li va tetiklashtiruvchi ichimlik.",
         "price": "10,000 so'm",
         "priceValue": 10000,
-        "image": "https://havasfood.uz/wp-content/uploads/2023/06/photo_2023-06-26_15-04-59-691x412.jpg",
+        "image": "/images/drink_16.jpg",
         "hasSizes": false,
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://havasfood.uz/wp-content/uploads/2023/06/photo_2023-06-26_15-04-59-691x412.jpg"
       },
       {
         "id": "drink_17",
@@ -571,19 +575,20 @@
         "description": "Akroshka. Sut va gazli suv aralashmasi.",
         "price": "12,000 so'm",
         "priceValue": 12000,
-        "image": "https://natashaskitchen.com/wp-content/uploads/2010/08/okroshka-1.jpg",
+        "image": "/images/drink_17.jpg",
         "hasSizes": false,
         "hasWeight": false,
-        "available": true
+        "available": true,
+        "imageSource": "https://natashaskitchen.com/wp-content/uploads/2010/08/okroshka-1.jpg"
       },
       {
-        "id": "drinks_1787468667242",
-        "title": "Limonad",
-        "description": "Limon tamli salqinlashtiruvchi yaxna ichimlik",
-        "price": "15,000 so'm",
-        "priceValue": 15000,
-        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRpT60wxO5QRtyveSPFWRNpH1GY6ORLn5CIhU3290XAtA&s=10",
-        "hasSizes": false,
+        "id": "drinks_1796585786276",
+        "title": "Sok Viko",
+        "description": "Tabiiy mevalardan tayyorlandan mevali ichimlik",
+        "price": "20,000 so'm",
+        "priceValue": 20000,
+        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS0br7FtgeODgPx0G5dzUO52t7es22uNTeMatD8xFvWOfbPj1CN4uhBiFc&s=10",
+        "hasSizes": true,
         "sizes": {},
         "hasWeight": false,
         "baseWeight": 1000,

@@ -7,7 +7,7 @@
  * 2. Quyidagi o'zgaruvchilarni o'zingizning ma'lumotlaringizga o'zgartiring:
  *    - BOT_TOKEN: @BotFather dan olingan token
  *    - CHAT_ID: Sizning chat ID ngiz
- *    - ADMIN_PASSWORD: Admin panel paroli (ixtiyoriy, default: admin123)
+ *    - ADMIN_PASSWORD: Admin paroli (zaxira; panelda o'zgartirilgan parol data/settings.json yoki KV da xesh ko'rinishida saqlanadi)
  * 3. Serverni ishga tushiring: node server.js
  */
 
@@ -20,6 +20,19 @@ const cors = require('cors');
 const crypto = require('crypto');
 
 const app = express();
+app.set('trust proxy', true); // Vercel / reverse proxy ortida haqiqiy IP olish uchun
+
+// Oddiy xotira ichidagi limiter (spam va parol tanlashdan himoya)
+const rateBuckets = new Map();
+function rateLimit(key, max, windowMs) {
+    const now = Date.now();
+    const list = (rateBuckets.get(key) || []).filter(t => now - t < windowMs);
+    if (list.length >= max) { rateBuckets.set(key, list); return false; }
+    list.push(now);
+    rateBuckets.set(key, list);
+    if (rateBuckets.size > 5000) rateBuckets.clear();
+    return true;
+}
 
 // Request logging middleware (helps debug Vercel issues)
 app.use((req, res, next) => {
@@ -85,9 +98,11 @@ const storage = require('./storage');
 
 let menuData = { categories: {}, items: {} };
 let ordersData = [];
+let settingsData = { adminPasswordHash: null, passwordChangedAt: null };
 
-// Load data on startup (async)
-(async () => {
+// Ma'lumotlarni startda yuklash. Har bir API so'rovi shu va'daning tugashini kutadi,
+// shuning uchun server endi ishga tushayotgan paytda kelgan so'rov bo'sh menyu ko'rmaydi.
+const initPromise = (async () => {
     try {
         menuData = await storage.loadMenuData();
         console.log('✅ Menu data loaded');
@@ -100,60 +115,112 @@ let ordersData = [];
     } catch (e) {
         console.error('❌ Orders load xatosi:', e.message);
     }
+    try {
+        settingsData = await storage.loadSettings();
+    } catch (e) {
+        console.error('❌ Settings load xatosi:', e.message);
+    }
 })();
 
-// ============================================
-// VERCEL SERVERLESS: faqat KV (doimiy saqlash) yoqilgan bo'lsa, har bir
-// API so'rovida ma'lumotlarni KV dan yangilab olish kerak (instance'lar
-// o'rtasida sinxronlik uchun). Aks holda (lokal ishlab chiqish yoki KV
-// sozlanmagan muhit) xotira ichidagi `menuData` asosiy manba bo'ladi va
-// o'zgarishlar faylga yoziladi.
-//
-// MUHIM: har so'rovda fayldan qayta yuklash XATOLIKKA olib keladi! Masalan,
-// Vercel kabi muhitlarda fayl tizimi vaqtinchalik (ephemeral) bo'lib,
-// yozilgan o'zgarishlar keyingi so'rovda "o'chib" qoladi — natijada admin
-// panelda o'chirilgan mahsulot qayta paydo bo'ladi ("hechqayerdan o'chmaydi").
-// Shuning uchun KV yoqilmagan muhitda ma'lumotlar faqat xotira + fayl
-// orqali boshqariladi (startup da bir marta yuklanadi, yozishda saqlanadi).
-// ============================================
-if (storage.kvEnabled) {
-    app.use('/api/', async (req, res, next) => {
-        try {
+// KV (doimiy saqlash) yoqilgan bo'lsa, har so'rovda ma'lumotlar KV dan yangilanadi: Vercel'da bir
+// nechta instance bo'lishi mumkin va admin o'zgartirgan menyu/parol hammasida bir xil bo'lishi kerak.
+// KV yo'q bo'lsa, xotira ichidagi ma'lumot asosiy manba (fayldan qayta yuklash o'zgarishlarni yo'qotadi).
+app.use('/api/', async (req, res, next) => {
+    try {
+        await initPromise;
+        if (storage.kvEnabled) {
             menuData = await storage.loadMenuData();
             ordersData = await storage.loadOrdersData();
-        } catch (err) {
-            console.error('❌ Ma\'lumotlarni yangilashda xato:', err.message);
+            settingsData = await storage.loadSettings();
         }
-        next();
-    });
-}
+    } catch (err) {
+        console.error('❌ Ma\'lumotlarni yangilashda xato:', err.message);
+    }
+    next();
+});
 
 // ============================================
 // KONFIGURATSIYA
 // ============================================
 
-const BOT_TOKEN = process.env.BOT_TOKEN || '';
-const CHAT_ID = process.env.CHAT_ID || '';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Amirxon4111';
-const ALLOWED_USERS = process.env.ALLOWED_USERS ? process.env.ALLOWED_USERS.split(',') : [];
+const BOT_TOKEN = (process.env.BOT_TOKEN || '').trim();
+const CHAT_ID = (process.env.CHAT_ID || '').trim();
+// CHAT_ID da bir nechta chat bo'lishi mumkin (vergul bilan): shaxsiy chat + ofitsiantlar guruhi
+const CHAT_IDS = CHAT_ID.split(',').map(x => x.trim()).filter(Boolean);
+const ALLOWED_USERS = process.env.ALLOWED_USERS ? process.env.ALLOWED_USERS.split(',').map(x => x.trim()).filter(Boolean) : [];
+const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || '';
+
+// XAVFSIZLIK: parol kodda yozilmaydi. Faqat .env / Vercel environment dan olinadi.
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+initPromise.then(() => {
+    if (!adminAuthConfigured()) {
+        console.warn('⚠️ Admin paroli sozlanmagan — .env ga ADMIN_PASSWORD=... qo\'shing (yoki data/settings.json).');
+    }
+});
 
 // Stateless admin session tokens (Vercel serverless da ulanishlar holatsiz bo'ladi,
 // shuning uchun xotira ichidagi Map ishlamaydi. Token HMAC bilan imzolanadi va
 // har qanday instansiyada bir xil tekshiriladi).
-const SESSION_SECRET = process.env.SESSION_SECRET || 'menyu-admin-default-secret';
+// ---- Admin autentifikatsiyasi ----
+// Parol kodda saqlanmaydi. Panelda o'rnatilgan parol scrypt xeshi ko'rinishida saqlanadi
+// (data/settings.json yoki KV). Xesh bo'lmasa, zaxira sifatida ADMIN_PASSWORD (.env) ishlatiladi.
+const ENV_SESSION_SECRET = process.env.SESSION_SECRET || '';
+const RANDOM_SECRET = crypto.randomBytes(32).toString('hex');
+
+function safeEqual(a, b) {
+    const ha = crypto.createHash('sha256').update(String(a)).digest();
+    const hb = crypto.createHash('sha256').update(String(b)).digest();
+    return crypto.timingSafeEqual(ha, hb);
+}
+
+function hashPassword(password) {
+    const salt = crypto.randomBytes(16);
+    const hash = crypto.scryptSync(password, salt, 64);
+    return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
+}
+
+function verifyPasswordHash(password, stored) {
+    try {
+        const [alg, saltHex, hashHex] = String(stored).split('$');
+        if (alg !== 'scrypt') return false;
+        const hash = crypto.scryptSync(password, Buffer.from(saltHex, 'hex'), 64);
+        return crypto.timingSafeEqual(hash, Buffer.from(hashHex, 'hex'));
+    } catch (e) {
+        return false;
+    }
+}
+
+function adminAuthConfigured() {
+    return !!(settingsData.adminPasswordHash || ADMIN_PASSWORD);
+}
+
+function verifyAdminPassword(password) {
+    if (!password || typeof password !== 'string') return false;
+    if (settingsData.adminPasswordHash) return verifyPasswordHash(password, settingsData.adminPasswordHash);
+    if (ADMIN_PASSWORD) return safeEqual(password, ADMIN_PASSWORD);
+    return false;
+}
+
+// Sessiya kaliti parol xeshiga bog'liq: parol o'zgarsa, eski tokenlarning hammasi bekor bo'ladi.
+function sessionKey() {
+    const base = ENV_SESSION_SECRET || BOT_TOKEN || RANDOM_SECRET;
+    return crypto.createHash('sha256')
+        .update('session:' + base + ':' + (settingsData.adminPasswordHash || ADMIN_PASSWORD || ''))
+        .digest('hex');
+}
 
 function createSessionToken() {
     const payload = { exp: Date.now() + 24 * 60 * 60 * 1000 }; // 24 soat
     const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
-    const sig = crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
+    const sig = crypto.createHmac('sha256', sessionKey()).update(data).digest('base64url');
     return `${data}.${sig}`;
 }
 
 function verifySessionToken(token) {
     if (!token || typeof token !== 'string' || !token.includes('.')) return false;
     const [data, sig] = token.split('.');
-    const expected = crypto.createHmac('sha256', SESSION_SECRET).update(data).digest('base64url');
-    if (sig !== expected) return false;
+    const expected = crypto.createHmac('sha256', sessionKey()).update(data).digest('base64url');
+    if (!sig || !safeEqual(sig, expected)) return false;
     try {
         const payload = JSON.parse(Buffer.from(data, 'base64url').toString());
         return Date.now() <= payload.exp;
@@ -163,7 +230,7 @@ function verifySessionToken(token) {
 }
 
 // Environment validation
-if (!BOT_TOKEN || !CHAT_ID) {
+if (!BOT_TOKEN || CHAT_IDS.length === 0) {
     console.warn('⚠️ Diqqat: BOT_TOKEN yoki CHAT_ID o\'rnatilmagan!');
     console.warn('   .env faylini yarating yoki Vercel environment variable\'larini sozlang.');
     console.warn('   Qo\'llanma: README.md fayliga qarang.');
@@ -177,14 +244,11 @@ if (!BOT_TOKEN || !CHAT_ID) {
 
 function requireAdmin(req, res, next) {
     const sessionId = req.headers.authorization?.replace('Bearer ', '') || req.query.session;
-    
-    console.log('[requireAdmin] Session ID:', sessionId ? sessionId.substring(0, 10) + '...' : 'null');
-    
+
     if (!verifySessionToken(sessionId)) {
-        console.log('[requireAdmin] Session NOT valid');
         return res.status(401).json({ error: 'Ruxsat berilmagan. Iltimos, tizimga kiring.' });
     }
-    
+
     next();
 }
 
@@ -200,20 +264,149 @@ function asyncHandler(fn) {
 // API ROUTES
 // ============================================
 
-// Buyurtma yuborish API
-app.post('/api/order', async (req, res) => {
-    console.log('=== Buyurtma keldi ===');
-    console.log('Body:', req.body);
-    console.log('Body type:', typeof req.body);
-    console.log('Items:', req.body?.items);
-    console.log('Items type:', typeof req.body?.items);
-    if (req.body?.items) {
-        console.log('Items length:', req.body.items.length);
-        console.log('First item:', req.body.items[0]);
+// ============================================
+// BUYURTMA YORDAMCHI FUNKSIYALARI
+// ============================================
+
+const MAX_ORDER_ITEMS = 50;
+const MAX_QTY = 99;
+
+// Menyudan mahsulotni ID bo'yicha topish
+function findMenuItemById(id) {
+    if (!id || !menuData || !menuData.items) return null;
+    for (const category in menuData.items) {
+        const found = (menuData.items[category] || []).find(i => i.id === id);
+        if (found) return found;
+    }
+    return null;
+}
+
+// Xizmat haqi (8%): mijoz saytda ko'radigan hisob bilan BIR XIL yaxlitlash
+// (500 dan katta qoldiq yuqoriga, kichik pastga — 1000 so'mgacha).
+function calcServiceFee(total) {
+    const raw = total * 0.08;
+    const remainder = raw % 1000;
+    return remainder >= 500 ? Math.ceil(raw / 1000) * 1000 : Math.floor(raw / 1000) * 1000;
+}
+
+// Toshkent vaqti (Vercel serveri UTC da ishlaydi, shuning uchun vaqt zonasini aniq beramiz)
+function formatTashkentTime(date = new Date()) {
+    try {
+        const parts = new Intl.DateTimeFormat('en-GB', {
+            timeZone: 'Asia/Tashkent', day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', hour12: false
+        }).formatToParts(date).reduce((acc, p) => { acc[p.type] = p.value; return acc; }, {});
+        return `${parts.day}.${parts.month}.${parts.year} ${parts.hour}:${parts.minute}`;
+    } catch (e) {
+        return date.toISOString();
+    }
+}
+
+/**
+ * Buyurtma qatorini tekshirish va narxni SERVER tomonida hisoblash.
+ * - itemId bo'lsa: narx menyudan olinadi (mijoz narxni o'zgartira olmaydi,
+ *   admin narxni o'zgartirsa eski savat ham to'g'ri hisoblanadi).
+ * - itemId bo'lmasa (eski mijoz / offline navbat): mijoz yuborgan narx ishlatiladi.
+ * Qaytaradi: { ok:true, line } yoki { ok:false, error }
+ */
+function buildOrderLine(raw) {
+    if (!raw || typeof raw !== 'object') return { ok: false, error: 'Noto\'g\'ri mahsulot ma\'lumoti' };
+
+    const quantity = parseInt(raw.quantity, 10);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QTY) {
+        return { ok: false, error: `Miqdor 1 dan ${MAX_QTY} gacha bo'lishi kerak` };
     }
 
-    // Check bot configuration first
-    if (!BOT_TOKEN || !CHAT_ID) {
+    const menuItem = findMenuItemById(raw.itemId);
+    let product = String(raw.product || '').trim().slice(0, 120);
+    // Admin menyudan o'chirgan mahsulot (eski savatda qolgan bo'lishi mumkin) qabul qilinmaydi
+    if (raw.itemId && !menuItem) {
+        return { ok: false, error: `"${product || 'Mahsulot'}" menyudan olib tashlangan. Savatni yangilang.` };
+    }
+    let unitPrice = 0;
+    let variant = '';
+    let verified = false;
+
+    if (menuItem) {
+        if (menuItem.available === false) {
+            return { ok: false, error: `"${menuItem.title}" hozircha mavjud emas` };
+        }
+        verified = true;
+        product = menuItem.title;
+
+        if (menuItem.hasSizes && menuItem.sizes && Object.keys(menuItem.sizes).length > 0) {
+            const sizeKey = raw.size && menuItem.sizes[raw.size] ? raw.size : Object.keys(menuItem.sizes)[0];
+            const sizeData = menuItem.sizes[sizeKey];
+            unitPrice = parsePrice(sizeData.price);
+            variant = sizeData.desc || sizeKey;
+        } else if (menuItem.hasWeight && menuItem.pricePerGram) {
+            const minW = parseInt(menuItem.minWeight, 10) || 100;
+            const weight = parseInt(raw.weight, 10) || parseInt(menuItem.baseWeight, 10) || 1000;
+            if (weight < minW || weight > 20000) {
+                return { ok: false, error: `"${menuItem.title}" uchun og'irlik ${minW} g dan kam bo'lmasligi kerak` };
+            }
+            unitPrice = Math.round(weight * Number(menuItem.pricePerGram));
+            variant = `${weight} g`;
+        } else {
+            unitPrice = parsePrice(menuItem.priceValue || menuItem.price);
+        }
+    } else {
+        if (!product) return { ok: false, error: 'Mahsulot nomi kiritilmagan' };
+        unitPrice = parsePrice(raw.price);
+        variant = String(raw.variant || '').trim().slice(0, 40);
+    }
+
+    if (!unitPrice || unitPrice < 0) {
+        return { ok: false, error: `"${product}" narxi aniqlanmadi` };
+    }
+
+    const name = variant && !product.includes(`(${variant})`) ? `${product} (${variant})` : product;
+    return {
+        ok: true,
+        line: {
+            itemId: menuItem ? menuItem.id : null,
+            product: name,
+            quantity,
+            unitPrice,
+            price: formatPrice(unitPrice), // admin panel / eski format bilan moslik
+            lineTotal: unitPrice * quantity,
+            verified
+        }
+    };
+}
+
+// Telegramga yuboriladigan buyurtma matni (HTML rejimi — xavfsiz va sodda)
+function buildOrderMessage(order) {
+    const e = escapeHtml;
+    let text = `📦 <b>YANGI BUYURTMA</b> #${e(order.shortId)}\n\n`;
+
+    order.items.forEach((item, i) => {
+        text += `${i + 1}. <b>${e(item.product)}</b>\n`;
+        text += `    ${item.quantity} × ${formatPrice(item.unitPrice)} = ${formatPrice(item.lineTotal)}\n`;
+    });
+
+    text += `\n━━━━━━━━━━━━━━━━━━\n`;
+    text += `🧾 Mahsulotlar: ${formatPrice(order.totalAmount)}\n`;
+    text += `📊 Xizmat haqi (8%): ${formatPrice(order.serviceFee)}\n`;
+    text += `💳 <b>Jami to'lov: ${formatPrice(order.finalTotal)}</b>\n`;
+    text += `━━━━━━━━━━━━━━━━━━\n`;
+
+    if (order.tabchaNumber) text += `🛏️ Tabchan raqami: <b>${e(order.tabchaNumber)}</b>\n`;
+    else if (order.kabinaNumber) text += `🚪 Kabina raqami: <b>${e(order.kabinaNumber)}</b>\n`;
+    else if (order.tableNumber) text += `🪑 Stol raqami: <b>${e(order.tableNumber)}</b>\n`;
+    else if (order.address) text += `📍 Manzil: ${e(order.address)}\n`;
+
+    if (order.comment) text += `💬 Izoh: ${e(order.comment)}\n`;
+    text += `⏰ Vaqt: ${formatTashkentTime(new Date(order.createdAt))}`;
+    return text;
+}
+
+// ============================================
+// BUYURTMA YUBORISH API
+// ============================================
+app.post('/api/order', async (req, res) => {
+    // Telegram sozlanmagan bo'lsa — mijozga aniq xabar
+    if (!BOT_TOKEN || CHAT_IDS.length === 0) {
         console.warn('⚠️ BOT_TOKEN yoki CHAT_ID o\'rnatilmagan! Buyurtma qabul qilinmadi.');
         return res.status(503).json({
             success: false,
@@ -222,102 +415,98 @@ app.post('/api/order', async (req, res) => {
         });
     }
 
-    const { items, tableNumber, kabinaNumber, tabchaNumber, address } = req.body;
-
-    // Validate items array
-    if (!items || !Array.isArray(items) || items.length === 0) {
-        console.log('Xato: Mahsulotlar kiritilmagan');
-        return res.status(400).json({ error: 'Mahsulotlar kiritilmagan', success: false });
+    // Spamdan himoya: bitta IP dan daqiqasiga 10 ta buyurtma
+    if (!rateLimit('order:' + (req.ip || 'unknown'), 10, 60 * 1000)) {
+        return res.status(429).json({ success: false, error: 'Juda ko\'p so\'rov. Bir daqiqadan so\'ng urinib ko\'ring.' });
     }
-
-    // Validate each item
-    for (const item of items) {
-        if (!item.product || !item.quantity) {
-            console.log('Xato: Mahsulot yoki miqdor kiritilmagan');
-            return res.status(400).json({ error: 'Mahsulot yoki miqdor kiritilmagan', success: false });
-        }
-    }
-
-    // Joylashuv matnini tayyorlash
-    let locationText = '';
-    if (tabchaNumber) {
-        locationText = `🛏️ Tabchan raqami: ${escapeMarkdown(tabchaNumber)}`;
-    } else if (kabinaNumber) {
-        locationText = `🚪 Kabina raqami: ${escapeMarkdown(kabinaNumber)}`;
-    } else if (tableNumber) {
-        locationText = `🪑 Stol raqami: ${escapeMarkdown(tableNumber)}`;
-    } else if (address) {
-        locationText = `📍 Manzil: ${escapeMarkdown(address)}`;
-    }
-
-    // Build order text with all items
-    let orderText = `📦 *YANGI BUYURTMA*\n\n`;
-
-    let totalAmount = 0;
-
-    items.forEach((item, index) => {
-        const itemPrice = parsePrice(item.price);
-        const itemTotal = itemPrice * item.quantity;
-        totalAmount += itemTotal;
-
-        orderText += `${index + 1}. 📦 ${escapeMarkdown(item.product)}\n`;
-        orderText += `   📊 Miqdor: ${escapeMarkdown(item.quantity)}\n`;
-        orderText += `   💰 Narx: ${escapeMarkdown(item.price)}\n`;
-        orderText += `   💵 Jami: ${formatPrice(itemTotal)}\n\n`;
-    });
-
-    const serviceFee = Math.round(totalAmount * 0.08);
-    const finalTotal = totalAmount + serviceFee;
-
-    orderText += `━━━━━━━━━━━━━━━━━━\n`;
-    orderText += `🧾 Mahsulotlar jami: ${formatPrice(totalAmount)}\n`;
-    orderText += `📊 Xizmat haqi (8%): ${formatPrice(serviceFee)}\n`;
-    orderText += `━━━━━━━━━━━━━━━━━━\n`;
-    orderText += `💳 *Jami to'lov: ${formatPrice(finalTotal)}*\n`;
-    orderText += `━━━━━━━━━━━━━━━━━━\n`;
-
-    if (locationText) {
-        orderText += `${locationText}\n`;
-    }
-
-    orderText += `⏰ Vaqt: ${new Date().toLocaleString('uz-UZ')}`;
-
-    console.log('Telegram ga yuborilmoqda...');
-
-    // Buyurtmani saqlash (admin panelga ko'rsatish uchun)
-    const orderId = `order_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
-    const newOrder = {
-        id: orderId,
-        items: items,
-        tableNumber: tableNumber || null,
-        kabinaNumber: kabinaNumber || null,
-        tabchaNumber: tabchaNumber || null,
-        address: address || null,
-        totalAmount: totalAmount,
-        serviceFee: serviceFee,
-        finalTotal: finalTotal,
-        status: 'pending',
-        timestamp: new Date().toISOString(),
-        createdAt: new Date().toISOString()
-    };
-
-    ordersData.push(newOrder);
-    await storage.saveOrdersData(ordersData);
-    console.log('✅ Buyurtma saqlandi (admin panel uchun):', orderId);
 
     try {
-        const success = await sendToTelegram(orderText);
+        const body = req.body || {};
+        const { items, tableNumber, kabinaNumber, tabchaNumber, address } = body;
 
-        if (success) {
-            console.log('Buyurtma muvaffaqiyatli yuborildi');
-            res.json({ success: true, message: 'Buyurtma yuborildi!', orderId: orderId });
-        } else {
-            console.log('Telegram ga yuborish muvaffaqiyatsiz');
-            res.status(500).json({ success: false, error: 'Telegram ga yuborishda xatolik' });
+        if (!Array.isArray(items) || items.length === 0) {
+            return res.status(400).json({ success: false, error: 'Mahsulotlar kiritilmagan' });
         }
+        if (items.length > MAX_ORDER_ITEMS) {
+            return res.status(400).json({ success: false, error: 'Bitta buyurtmada juda ko\'p mahsulot' });
+        }
+
+        // Har bir qatorni tekshirish + narxni hisoblash
+        const lines = [];
+        for (const raw of items) {
+            const result = buildOrderLine(raw);
+            if (!result.ok) {
+                return res.status(400).json({ success: false, error: result.error });
+            }
+            lines.push(result.line);
+        }
+
+        const clean = (v, n = 80) => (v === undefined || v === null || v === '') ? null : String(v).trim().slice(0, n);
+        const totalAmount = lines.reduce((sum, l) => sum + l.lineTotal, 0);
+        const serviceFee = calcServiceFee(totalAmount);
+        const finalTotal = totalAmount + serviceFee;
+
+        // Takroriy yuborishdan himoya (mijoz qayta bosganda / tarmoq uzilib qayta urinsa)
+        const clientOrderId = /^[A-Za-z0-9_-]{8,64}$/.test(String(body.clientOrderId || '')) ? String(body.clientOrderId) : null;
+        let order = clientOrderId ? ordersData.find(o => o.clientOrderId === clientOrderId) : null;
+
+        if (order && order.telegramSent) {
+            console.log('↩️ Takroriy buyurtma (allaqachon yuborilgan):', order.id);
+            return res.json({ success: true, duplicate: true, message: 'Buyurtma yuborilgan', orderId: order.id });
+        }
+
+        const now = new Date().toISOString();
+        if (!order) {
+            const orderId = `order_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+            order = {
+                id: orderId,
+                shortId: orderId.slice(-4).toUpperCase(),
+                clientOrderId,
+                items: lines,
+                tableNumber: clean(tableNumber),
+                kabinaNumber: clean(kabinaNumber),
+                tabchaNumber: clean(tabchaNumber),
+                address: clean(address, 200),
+                comment: clean(body.comment, 200),
+                totalAmount,
+                serviceFee,
+                finalTotal,
+                status: 'pending',
+                telegramSent: false,
+                timestamp: now,
+                createdAt: now
+            };
+            ordersData.push(order);
+        }
+
+        // ASOSIY MAQSAD: avval Telegramga yuboramiz.
+        const tg = await sendToTelegram(buildOrderMessage(order));
+        order.telegramSent = tg.ok;
+        order.telegramError = tg.ok ? null : tg.error;
+        order.updatedAt = new Date().toISOString();
+
+        // Saqlash xatosi (masalan KV) Telegramga yuborilgan buyurtmani "xato" qilib ko'rsatmasligi kerak
+        try {
+            await storage.saveOrdersData(ordersData);
+        } catch (saveErr) {
+            console.error('⚠️ Buyurtmani saqlashda xato (Telegram natijasiga ta\'sir qilmaydi):', saveErr.message);
+        }
+
+        if (tg.ok) {
+            console.log(`✅ Buyurtma #${order.shortId} Telegramga yuborildi (${order.items.length} ta mahsulot, ${order.finalTotal} so'm)`);
+            return res.json({ success: true, message: 'Buyurtma yuborildi!', orderId: order.id, shortId: order.shortId });
+        }
+
+        console.error(`❌ Buyurtma #${order.shortId} Telegramga yuborilmadi: ${tg.error}`);
+        return res.status(502).json({
+            success: false,
+            error: 'Buyurtma botga yuborilmadi. Iltimos, qayta urinib ko\'ring yoki ofitsiantga ayting.',
+            orderId: order.id,
+            retryable: true
+        });
     } catch (error) {
-        console.error('Xato:', error);
-        res.status(500).json({ success: false, error: 'Server xatosi' });
+        console.error('❌ /api/order xatosi:', error);
+        return res.status(500).json({ success: false, error: 'Server xatosi. Qayta urinib ko\'ring.' });
     }
 });
 
@@ -327,36 +516,38 @@ app.get('/api/health', (req, res) => {
     const health = {
         status: 'ok',
         timestamp: new Date().toISOString(),
-        botConfigured: !!(BOT_TOKEN && CHAT_ID),
+        botConfigured: !!(BOT_TOKEN && CHAT_IDS.length > 0),
         environment: process.env.NODE_ENV || 'development',
         nodeEnv: process.env.NODE_ENV,
         hasBotToken: !!BOT_TOKEN,
         hasChatId: !!CHAT_ID,
-        allowedUsersCount: ALLOWED_USERS.length,
         menuItemsCount: Object.values(menuData.items || {}).flat().length
     };
     res.json(health);
 });
 
-// Debug endpoint - shows configuration status (no secrets)
-app.get('/api/debug', (req, res) => {
-    console.log('🐛 Debug endpoint accessed');
-    const debug = {
+// Debug endpoint — faqat admin uchun (ilgari hamma ochiq edi va server ma'lumotlarini ko'rsatardi)
+app.get('/api/debug', requireAdmin, (req, res) => {
+    res.json({
         env: {
             NODE_ENV: process.env.NODE_ENV || 'not set',
-            PORT: process.env.PORT || 'not set',
             BOT_TOKEN_SET: !!BOT_TOKEN,
-            CHAT_ID_SET: !!CHAT_ID,
-            ALLOWED_USERS_COUNT: ALLOWED_USERS.length
+            CHAT_IDS_COUNT: CHAT_IDS.length,
+            ALLOWED_USERS_COUNT: ALLOWED_USERS.length,
+            KV_ENABLED: !!storage.kvEnabled
         },
-        server: {
-            uptime: process.uptime(),
-            memoryUsage: process.memoryUsage(),
-            platform: process.platform
-        }
-    };
-    res.json(debug);
+        server: { uptime: process.uptime(), platform: process.platform }
+    });
 });
+
+// Telegram ulanishini tekshirish (admin): botga test xabar yuboradi
+app.post('/api/admin/telegram-test', requireAdmin, asyncHandler(async (req, res) => {
+    if (!BOT_TOKEN || CHAT_IDS.length === 0) {
+        return res.status(503).json({ success: false, error: 'BOT_TOKEN yoki CHAT_ID o\'rnatilmagan' });
+    }
+    const tg = await sendToTelegram(`✅ <b>Test xabar</b>\nMenyu sayti Telegram botga ulangan.\n⏰ ${formatTashkentTime()}`);
+    res.status(tg.ok ? 200 : 502).json({ success: tg.ok, error: tg.ok ? undefined : tg.error });
+}));
 
 // ============================================
 // MENYU API (Public)
@@ -364,6 +555,7 @@ app.get('/api/debug', (req, res) => {
 
 // Get full menu
 app.get('/api/menu', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store'); // admin o'zgartirsa, mijoz darhol yangisini ko'rsin
     res.json(menuData);
 });
 
@@ -383,12 +575,19 @@ app.get('/api/menu/:category', (req, res) => {
 
 // Admin login
 app.post('/api/admin/login', (req, res) => {
-    const { password } = req.body;
-    
-    if (password === ADMIN_PASSWORD) {
+    if (!adminAuthConfigured()) {
+        return res.status(503).json({ error: 'Admin paroli sozlanmagan (.env dagi ADMIN_PASSWORD yoki data/settings.json).' });
+    }
+    // Parolni tanlab topishdan himoya: 10 daqiqada 8 ta urinish
+    if (!rateLimit('login:' + (req.ip || 'unknown'), 8, 10 * 60 * 1000)) {
+        return res.status(429).json({ error: 'Juda ko\'p urinish. Birozdan so\'ng qayta urinib ko\'ring.' });
+    }
+    const password = (req.body && typeof req.body.password === 'string') ? req.body.password : '';
+
+    if (verifyAdminPassword(password)) {
         const sessionId = createSessionToken();
         const expires = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-        
+
         console.log('✅ Admin login successful');
         res.json({
             success: true,
@@ -400,6 +599,63 @@ app.post('/api/admin/login', (req, res) => {
         res.status(401).json({ error: 'Noto\'g\'ri parol' });
     }
 });
+
+// ---- Parolni boshqarish ----
+// Parol xesh ko'rinishida saqlanadi, shuning uchun uni "ko'rib" bo'lmaydi (bu xavfsizlik uchun).
+app.get('/api/admin/password-info', requireAdmin, (req, res) => {
+    res.json({
+        source: settingsData.adminPasswordHash ? 'custom' : 'env',
+        changedAt: settingsData.passwordChangedAt || null,
+        envFallbackAvailable: !!ADMIN_PASSWORD,
+        persistent: !!(storage.kvEnabled || !process.env.VERCEL)
+    });
+});
+
+app.post('/api/admin/password', requireAdmin, asyncHandler(async (req, res) => {
+    if (!rateLimit('pw:' + (req.ip || 'unknown'), 8, 10 * 60 * 1000)) {
+        return res.status(429).json({ error: 'Juda ko\'p urinish. Birozdan so\'ng qayta urinib ko\'ring.' });
+    }
+    const { currentPassword, newPassword } = req.body || {};
+    if (!verifyAdminPassword(currentPassword)) {
+        return res.status(401).json({ error: 'Joriy parol noto\'g\'ri' });
+    }
+    if (typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 100) {
+        return res.status(400).json({ error: 'Yangi parol kamida 6 ta belgidan iborat bo\'lishi kerak' });
+    }
+    const next = { ...settingsData, adminPasswordHash: hashPassword(newPassword), passwordChangedAt: new Date().toISOString() };
+    let persisted = false;
+    try { persisted = await storage.saveSettings(next); } catch (e) { console.error('Parolni saqlash xatosi:', e.message); }
+    if (!persisted) {
+        return res.status(500).json({ error: 'Parolni saqlab bo\'lmadi (Vercel\'da doimiy saqlash uchun KV/Redis ulang).' });
+    }
+    settingsData = next;
+    console.log('🔑 Admin paroli o\'zgartirildi');
+    // Eski sessiyalar bekor bo'ldi — joriy foydalanuvchiga yangi token beramiz
+    res.json({ success: true, session: createSessionToken(), expires: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() });
+}));
+
+// Panelda o'rnatilgan parolni o'chirib, .env dagi ADMIN_PASSWORD ga qaytish.
+// (Parolsiz kirishga ruxsat berilmaydi — admin panel hamma uchun ochiq bo'lib qolmasligi uchun.)
+app.post('/api/admin/password/reset', requireAdmin, asyncHandler(async (req, res) => {
+    if (!rateLimit('pw:' + (req.ip || 'unknown'), 8, 10 * 60 * 1000)) {
+        return res.status(429).json({ error: 'Juda ko\'p urinish. Birozdan so\'ng qayta urinib ko\'ring.' });
+    }
+    if (!verifyAdminPassword((req.body || {}).currentPassword)) {
+        return res.status(401).json({ error: 'Joriy parol noto\'g\'ri' });
+    }
+    if (!settingsData.adminPasswordHash) {
+        return res.status(400).json({ error: 'Panelda o\'rnatilgan parol yo\'q (hozir .env dagi parol ishlatilmoqda)' });
+    }
+    if (!ADMIN_PASSWORD) {
+        return res.status(400).json({ error: '.env da ADMIN_PASSWORD yo\'q — parolni o\'chirsangiz, panelga kira olmay qolasiz. Avval .env ga ADMIN_PASSWORD qo\'shing.' });
+    }
+    const next = { ...settingsData, adminPasswordHash: null, passwordChangedAt: new Date().toISOString() };
+    let persisted = false;
+    try { persisted = await storage.saveSettings(next); } catch (e) { console.error(e.message); }
+    if (!persisted) return res.status(500).json({ error: 'Saqlab bo\'lmadi' });
+    settingsData = next;
+    res.json({ success: true, session: createSessionToken(), expires: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() });
+}));
 
 // Admin logout
 app.post('/api/admin/logout', requireAdmin, (req, res) => {
@@ -458,6 +714,9 @@ app.post('/api/admin/menu', requireAdmin, asyncHandler(async (req, res) => {
     if (!category || !title || !price) {
         return res.status(400).json({ error: 'Kategoriya, nom va narx majburiy' });
     }
+    if (parsePrice(price) <= 0) {
+        return res.status(400).json({ error: 'Narx noto\'g\'ri' });
+    }
     
     if (!menuData.items[category]) {
         return res.status(400).json({ error: 'Noto\'g\'ri kategoriya' });
@@ -468,7 +727,7 @@ app.post('/api/admin/menu', requireAdmin, asyncHandler(async (req, res) => {
         title,
         description: description || '',
         price,
-        priceValue: priceValue || parseInt(price.replace(/[^\d]/g, '')) || 0,
+        priceValue: priceValue || parsePrice(price),
         image: image || '',
         hasSizes: hasSizes || false,
         sizes: sizes || {},
@@ -514,6 +773,16 @@ app.put('/api/admin/menu/:id', requireAdmin, asyncHandler(async (req, res) => {
             foundItem[field] = updates[field];
         }
     });
+    // Mahsulotni boshqa kategoriyaga ko'chirish
+    if (updates.category && updates.category !== foundCategory && menuData.items[updates.category]) {
+        const idx = menuData.items[foundCategory].findIndex(i => i.id === itemId);
+        menuData.items[foundCategory].splice(idx, 1);
+        menuData.items[updates.category].push(foundItem);
+    }
+    // Narx o'zgarganda priceValue ham yangilansin (aks holda eski qiymat qolib ketardi)
+    if (updates.price !== undefined && updates.priceValue === undefined) {
+        foundItem.priceValue = parsePrice(updates.price);
+    }
     
     await storage.saveMenuData(menuData);
     
@@ -553,6 +822,9 @@ app.post('/api/admin/categories', requireAdmin, asyncHandler(async (req, res) =>
     
     if (!id || !name) {
         return res.status(400).json({ error: 'Kategoriya ID va nomi majburiy' });
+    }
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(String(id))) {
+        return res.status(400).json({ error: 'Kategoriya ID faqat lotin harflari, raqam, _ va - dan iborat bo\'lishi kerak (maks. 40 ta)' });
     }
     
     if (menuData.categories[id]) {
@@ -619,12 +891,31 @@ app.get('/api/admin/orders/:id', requireAdmin, (req, res) => {
 });
 
 // Update order status
+// Botga yuborilmagan buyurtmani qayta yuborish
+app.post('/api/admin/orders/:id/resend', requireAdmin, asyncHandler(async (req, res) => {
+    const order = ordersData.find(o => o.id === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Buyurtma topilmadi' });
+    if (!Array.isArray(order.items) || !order.items.every(i => i && i.unitPrice !== undefined)) {
+        return res.status(400).json({ error: 'Eski formatdagi buyurtmani qayta yuborib bo\'lmaydi' });
+    }
+    if (!order.shortId) order.shortId = String(order.id).slice(-4).toUpperCase();
+    const tg = await sendToTelegram(buildOrderMessage(order));
+    order.telegramSent = tg.ok;
+    order.telegramError = tg.ok ? null : tg.error;
+    order.updatedAt = new Date().toISOString();
+    try { await storage.saveOrdersData(ordersData); } catch (e) { console.error('Saqlash xatosi:', e.message); }
+    res.status(tg.ok ? 200 : 502).json({ success: tg.ok, error: tg.ok ? undefined : tg.error });
+}));
+
 app.put('/api/admin/orders/:id', requireAdmin, asyncHandler(async (req, res) => {
     const { status } = req.body;
     const orderIndex = ordersData.findIndex(o => o.id === req.params.id);
     
     if (orderIndex === -1) {
         return res.status(404).json({ error: 'Buyurtma topilmadi' });
+    }
+    if (status && !['pending', 'processing', 'completed', 'cancelled'].includes(status)) {
+        return res.status(400).json({ error: 'Noto\'g\'ri holat' });
     }
     
     ordersData[orderIndex].status = status || ordersData[orderIndex].status;
@@ -653,14 +944,45 @@ app.delete('/api/admin/orders/:id', requireAdmin, asyncHandler(async (req, res) 
 // TELEGRAM WEBHOOK
 // ============================================
 
+// Buyruq → kategoriya(lar). Kategoriyalar menyudan dinamik olinadi
+// (ilgari /mains va /deserts bo'sh chiqardi, chunki haqiqiy kategoriyalar mains1/mains2 edi).
+function resolveCommandCategories(command) {
+    const key = command.replace(/^\//, '').split('@')[0].toLowerCase();
+    const cats = Object.keys(menuData.categories || {});
+    if (cats.includes(key)) return [key];
+    const aliases = {
+        salats: ['salads'],
+        mains: cats.filter(c => c.startsWith('mains')),
+        suyuq: ['mains1'],
+        asosiy: ['mains2'],
+        ichimliklar: ['drinks']
+    };
+    const list = (aliases[key] || []).filter(c => cats.includes(c));
+    return list.length ? list : null;
+}
+
+function buildStartMessage() {
+    let text = `🍽️ <b>Restoran Menyu</b>\n\nQuyidagilardan birini tanlang:\n\n`;
+    for (const [id, cat] of Object.entries(menuData.categories || {})) {
+        text += `/${id} — ${escapeHtml(cat.name)}\n`;
+    }
+    text += `\n🛒 /order — Buyurtma berish`;
+    return text;
+}
+
 app.post('/webhook', asyncHandler(async (req, res) => {
-    const message = req.body.message;
+    // Ixtiyoriy himoya: setWebhook da secret_token berilgan bo'lsa, tekshiramiz
+    if (WEBHOOK_SECRET && req.get('x-telegram-bot-api-secret-token') !== WEBHOOK_SECRET) {
+        return res.status(403).send('Forbidden');
+    }
+
+    const message = req.body && req.body.message;
 
     if (!message || !message.text) {
         return res.send('OK');
     }
 
-    const text = message.text;
+    const text = message.text.trim();
     const chatId = message.chat.id;
     const userId = message.from.id;
 
@@ -670,67 +992,36 @@ app.post('/webhook', asyncHandler(async (req, res) => {
         return res.send('OK');
     }
 
+    const command = text.split(/\s+/)[0];
     let response = '';
 
-    switch (text) {
-        case '/menu':
-        case '/start':
-            response = `🍽️ *Restoran Menyu*\n\nQuyidagilardan birini tanlang:\n\n` +
-                `🥗 /salads - Salatlar\n` +
-                `🍖 /mains - Asosiy Taomlar\n` +
-                `🥤 /drinks - Ichimliklar\n` +
-                `🍰 /deserts - Desertlar\n\n` +
-                `🛒 /order - Buyurtma berish`;
-            break;
-
-        case '/salads':
-            response = createMenuMessage('salads');
-            break;
-
-        case '/mains':
-            response = createMenuMessage('mains');
-            break;
-
-        case '/drinks':
-            response = createMenuMessage('drinks');
-            break;
-
-        case '/deserts':
-            response = createMenuMessage('deserts');
-            break;
-
-        case '/order':
-            response = `🛒 *Buyurtma berish*\n\nBuyurtmangizni yozing va yuboring!\n\n` +
-                `Misol: \n"2 ta jiz, 1 ta cola"`;
-            break;
-
-        default:
-            if (text.length > 5) {
-                await sendToTelegram(`📝 Xabar: ${text}`);
-                response = `✅ Xabaringiz qabul qilindi!\n\nRahmat! 🍴`;
-            } else {
-                response = `❌ Noma'lum buyruq.\n\n` +
-                    `/menu - Menyuni ko'rish\n` +
-                    `/order - Buyurtma berish`;
-            }
+    if (command === '/start' || command === '/menu' || command.startsWith('/start@') || command.startsWith('/menu@')) {
+        response = buildStartMessage();
+    } else if (command === '/order' || command.startsWith('/order@')) {
+        response = `🛒 <b>Buyurtma berish</b>\n\nBuyurtma berish uchun menyu saytidan foydalaning.\nYoki buyurtmangizni yozib yuboring!\n\nMisol:\n"2 ta jiz, 1 ta cola"`;
+    } else if (command.startsWith('/')) {
+        const cats = resolveCommandCategories(command);
+        if (cats) {
+            response = cats.map(createMenuMessage).join('\n');
+        } else {
+            response = `❌ Noma'lum buyruq.\n\n/menu — Menyuni ko'rish\n/order — Buyurtma berish`;
+        }
+    } else if (text.length > 5) {
+        const from = message.from;
+        const who = [from.first_name, from.last_name].filter(Boolean).join(' ') || from.username || String(from.id);
+        await sendToTelegram(`📝 <b>Xabar</b> (${escapeHtml(who)}):\n${escapeHtml(text)}`);
+        response = `✅ Xabaringiz qabul qilindi!\n\nRahmat! 🍴`;
+    } else {
+        response = `❌ Tushunarsiz xabar.\n\n/menu — Menyuni ko'rish\n/order — Buyurtma berish`;
     }
 
-    try {
-        await axios.post(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-            chat_id: chatId,
-            text: response,
-            parse_mode: 'Markdown'
-        });
-    } catch (error) {
-        console.error('Xato:', error.message);
-    }
-
+    await sendToTelegram(response, chatId);
     res.send('OK');
 }));
 
-// Offline buyurtma xabar endpointi - sayt offline rejimda buyurtma qilinganda telegram botga xabar yuboradi
+// Offline buyurtma xabar endpointi (eski mijozlar uchun saqlab qolindi)
 app.post('/api/notify-offline', async (req, res) => {
-    if (!BOT_TOKEN || !CHAT_ID) {
+    if (!BOT_TOKEN || CHAT_IDS.length === 0) {
         console.warn('⚠️ BOT_TOKEN yoki CHAT_ID o\'rnatilmagan! Offline buyurtma yuborilmadi.');
         return res.status(503).json({
             success: false,
@@ -738,39 +1029,35 @@ app.post('/api/notify-offline', async (req, res) => {
             code: 'BOT_NOT_CONFIGURED'
         });
     }
-
-    const { product, quantity, price, tableNumber, kabinaNumber, tabchaNumber } = req.body;
-    const timestamp = new Date().toLocaleString('uz-UZ');
-
-    // Joylashuv matnini tayyorlash
-    let locationText = '';
-    if (tabchaNumber) {
-        locationText = `🛏️ Tabchan: ${tabchaNumber}`;
-    } else if (kabinaNumber) {
-        locationText = `🚪 Kabina: ${kabinaNumber}`;
-    } else if (tableNumber) {
-        locationText = `🪑 Stol: ${tableNumber}`;
+    if (!rateLimit('offline:' + (req.ip || 'unknown'), 10, 60 * 1000)) {
+        return res.status(429).json({ success: false, error: 'Juda ko\'p so\'rov' });
     }
 
-    const message = `📦 *YANGI BUYURTMA (OFFLINE)*\n\n` +
-        `📦 Mahsulot: ${product}\n` +
-        `📊 Miqdor: ${quantity}\n` +
-        `💰 Narx: ${price}\n` +
-        `${locationText ? locationText + '\n' : ''}` +
-        `⏰ Vaqt: ${timestamp}\n\n` +
-        `_Al-safar Restoran Menyusi_`;
+    const { product, quantity, price, tableNumber, kabinaNumber, tabchaNumber } = req.body || {};
+    if (!product) {
+        return res.status(400).json({ success: false, error: 'Mahsulot kiritilmagan' });
+    }
+    const e = escapeHtml;
 
-    try {
-        await axios.post(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-            chat_id: CHAT_ID,
-            text: message,
-            parse_mode: 'Markdown'
-        });
+    let locationText = '';
+    if (tabchaNumber) locationText = `🛏️ Tabchan: ${e(tabchaNumber)}`;
+    else if (kabinaNumber) locationText = `🚪 Kabina: ${e(kabinaNumber)}`;
+    else if (tableNumber) locationText = `🪑 Stol: ${e(tableNumber)}`;
+
+    const message = `📦 <b>YANGI BUYURTMA (OFFLINE)</b>\n\n` +
+        `📦 Mahsulot: ${e(product)}\n` +
+        `📊 Miqdor: ${e(quantity)}\n` +
+        `💰 Narx: ${e(price)}\n` +
+        `${locationText ? locationText + '\n' : ''}` +
+        `⏰ Vaqt: ${formatTashkentTime()}\n\n` +
+        `<i>Al-safar Restoran Menyusi</i>`;
+
+    const tg = await sendToTelegram(message);
+    if (tg.ok) {
         console.log('📱 Offline buyurtma xabari yuborildi:', product);
         res.json({ success: true });
-    } catch (error) {
-        console.error('Offline buyurtma xabar xatosi:', error.message);
-        res.json({ success: false, error: error.message });
+    } else {
+        res.status(502).json({ success: false, error: tg.error });
     }
 });
 
@@ -799,23 +1086,23 @@ const staticOptions = {
     setHeaders: setNoCacheHeaders
 };
 
+// XAVFSIZLIK: faqat public/ papkasi beriladi. Ilgari butun loyiha papkasi
+// (express.static(__dirname)) ochiq edi — server.js, data/orders.json (mijoz buyurtmalari),
+// loglar va boshqa ichki fayllarni hamma yuklab olishi mumkin edi.
 if (fs.existsSync(publicPath)) {
     app.use(express.static(publicPath, staticOptions));
 }
-app.use(express.static(__dirname, staticOptions));
 
 // Explicit routes for PWA files (service worker and manifest)
 app.get('/sw.js', (req, res) => {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.setHeader('Content-Type', 'application/javascript');
-    // public/sw.js ni beramiz (Vercelda ham shu fayl beriladi),
-    // shunda localhost va Vercel bir xil, mustahkam SW kodini ishlatadi.
     res.sendFile(path.join(publicPath, 'sw.js'));
 });
 app.get('/manifest.json', (req, res) => {
     res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.setHeader('Content-Type', 'application/manifest+json');
-    res.sendFile(path.join(__dirname, 'manifest.json'));
+    res.sendFile(path.join(publicPath, 'manifest.json'));
 });
 
 // Favicon - brauzer har doim /favicon.ico so'raydi. Fayl bo'lmasa ham
@@ -835,94 +1122,114 @@ app.get('/admin.html', (req, res) => {
 
 // index.html uchun alohida yo'l
 app.get('/', (req, res) => {
-    const publicIndexPath = path.join(publicPath, 'index.html');
-    fs.access(publicIndexPath, fs.constants.F_OK, (err) => {
-        if (!err) {
-            res.sendFile(publicIndexPath);
-        } else {
-            res.sendFile(path.join(__dirname, 'index.html'));
-        }
-    });
+    res.sendFile(path.join(publicPath, 'index.html'));
 });
 
 // ============================================
 // TELEGRAM BOT FUNKTSIYALARI
 // ============================================
 
-// Menyu matnini yaratish
-function createMenuMessage(category) {
-    const items = menuData.items[category] || [];
-    let message = `🍽️ *${getCategoryName(category)}*\n\n`;
+// HTML (Telegram parse_mode=HTML) uchun maxsus belgilarni qochirish.
+// Ilgari Markdown + noto'g'ri escape ishlatilgan edi: nomda _ * [ ` bo'lsa Telegram
+// "can't parse entities" xatosi bilan butun buyurtmani rad etardi.
+function escapeHtml(str) {
+    if (str === undefined || str === null) return '';
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
+// Menyu matnini yaratish (mavjud bo'lmagan mahsulotlar ko'rsatilmaydi)
+function createMenuMessage(category) {
+    const items = (menuData.items[category] || []).filter(i => i.available !== false);
+    const catName = menuData.categories && menuData.categories[category]
+        ? menuData.categories[category].name : category;
+    let message = `🍽️ <b>${escapeHtml(catName)}</b>\n\n`;
+
+    if (items.length === 0) {
+        return message + `Hozircha mahsulot yo'q.\n`;
+    }
     items.forEach((item, index) => {
-        message += `${index + 1}. *${item.title}*\n`;
-        message += `   ${item.description}\n`;
-        message += `   💰 Narx: ${item.price}\n\n`;
+        message += `${index + 1}. <b>${escapeHtml(item.title)}</b>\n`;
+        if (item.description) message += `   ${escapeHtml(item.description)}\n`;
+        message += `   💰 Narx: ${escapeHtml(item.price)}\n\n`;
     });
 
     return message;
 }
 
-// Kategoriya nomini olish
-function getCategoryName(category) {
-    const names = {
-        salads: "🥗 Salatlar",
-        mains: "🍖 Asosiy Taomlar",
-        drinks: "🥤 Ichimliklar",
-        deserts: "🍰 Desertlar"
-    };
-    return names[category] || category;
-}
-
-// Escape Markdown special characters to prevent XSS
-function escapeMarkdown(str) {
-    if (!str) return '';
-    return String(str).replace(/([-_*`\[\]()~`>#+\|={}.!])/g, '\\$1');
-}
-
 // Narxni "20,000 so'm" formatidan son ga o'tkazish
 function parsePrice(priceStr) {
-    if (!priceStr) return 0;
+    if (priceStr === undefined || priceStr === null || priceStr === '') return 0;
+    if (typeof priceStr === 'number') return Math.round(priceStr) || 0;
     const cleaned = String(priceStr).replace(/[^\d]/g, '');
     return parseInt(cleaned, 10) || 0;
 }
 
-// Narxni formatlash: 20000 -> "20,000 so'm"
+// Narxni formatlash: 20000 -> "20,000 so'm" (ICU/til sozlamasiga bog'liq emas)
 function formatPrice(amount) {
-    return amount.toLocaleString('uz-UZ') + " so'm";
+    return Number(amount || 0).toLocaleString('en-US') + " so'm";
 }
 
-// Telegram ga xabar yuborish
-async function sendToTelegram(message, chatId = CHAT_ID) {
-    console.log('=== Telegram ga yuborish boshlandi ===');
-    console.log('BOT_TOKEN mavjud:', BOT_TOKEN ? 'Ha' : 'Yo\'q');
-    console.log('CHAT_ID:', CHAT_ID);
-    console.log('Xabar:', message.substring(0, 100));
+const TELEGRAM_TIMEOUT_MS = 4500;
 
-    if (!BOT_TOKEN || !CHAT_ID) {
-        console.error('❌ BOT_TOKEN yoki CHAT_ID yo\'q!');
-        return false;
+async function postToTelegram(chatId, text, parseMode) {
+    const payload = { chat_id: chatId, text, disable_web_page_preview: true };
+    if (parseMode) payload.parse_mode = parseMode;
+    return axios.post(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, payload, { timeout: TELEGRAM_TIMEOUT_MS });
+}
+
+// Telegramga xabar yuborish.
+// - message: HTML formatida (maxsus belgilar escapeHtml bilan qochirilgan bo'lishi kerak)
+// - chatId berilmasa: CHAT_ID dagi barcha chatlarga yuboriladi
+// - tarmoq xatosi (ECONNRESET, timeout, 5xx, 429) bo'lsa 1 marta qayta uriniladi
+// - HTML tahlil xatosi bo'lsa oddiy matn sifatida qayta yuboriladi (buyurtma yo'qolmaydi)
+// Qaytaradi: { ok, error }  (kamida bitta chatga yetib borsa ok=true)
+async function sendToTelegram(message, chatId = null) {
+    if (!BOT_TOKEN) {
+        console.error('❌ BOT_TOKEN yo\'q!');
+        return { ok: false, error: 'BOT_TOKEN o\'rnatilmagan' };
+    }
+    const targets = chatId ? [chatId] : CHAT_IDS;
+    if (targets.length === 0) {
+        console.error('❌ CHAT_ID yo\'q!');
+        return { ok: false, error: 'CHAT_ID o\'rnatilmagan' };
     }
 
-    try {
-        const url = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`;
-        console.log('URL:', url.replace(BOT_TOKEN, '***HIDDEN***'));
+    const plain = String(message).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+    let delivered = 0;
+    let lastError = '';
 
-        const response = await axios.post(url, {
-            chat_id: chatId,
-            text: message,
-            parse_mode: 'Markdown'
-        });
+    for (const target of targets) {
+        let sent = false;
+        for (let attempt = 1; attempt <= 2 && !sent; attempt++) {
+            try {
+                await postToTelegram(target, message, 'HTML');
+                sent = true;
+            } catch (error) {
+                const status = error.response && error.response.status;
+                const desc = (error.response && error.response.data && error.response.data.description) || error.message;
+                lastError = `${status || error.code || 'ERR'}: ${desc}`;
 
-        console.log('✅ Telegram ga xabar yuborildi:', response.data);
-        return true;
-    } catch (error) {
-        console.error('❌ Telegram xato:');
-        console.error('Status:', error.response?.status);
-        console.error('Data:', error.response?.data);
-        console.error('Message:', error.message);
-        return false;
+                if (status === 400 && /parse entities/i.test(desc)) {
+                    // Formatlash xatosi — oddiy matn sifatida yuboramiz
+                    try {
+                        await postToTelegram(target, plain, null);
+                        sent = true;
+                    } catch (e2) {
+                        lastError = `${(e2.response && e2.response.status) || e2.code || 'ERR'}: ${(e2.response && e2.response.data && e2.response.data.description) || e2.message}`;
+                    }
+                    break;
+                }
+                const retryable = !status || status >= 500 || status === 429;
+                console.error(`❌ Telegram xato (chat ${target}, urinish ${attempt}): ${lastError}`);
+                if (!retryable) break; // 401/403/400(chat not found) — qayta urinish foydasiz
+                if (attempt < 2) await new Promise(r => setTimeout(r, 400));
+            }
+        }
+        if (sent) delivered++;
     }
+
+    if (delivered > 0) return { ok: true };
+    return { ok: false, error: lastError || 'Noma\'lum xato' };
 }
 
 // Foydalanuvchi ruxsatini tekshirish
@@ -979,8 +1286,8 @@ if (require.main === module) {
         console.log('==========================================');
 
         // Bot ishga tushganligini tekshirish
-        if (BOT_TOKEN && CHAT_ID) {
-            axios.get(`https://api.telegram.org/bot${BOT_TOKEN}/getMe`)
+        if (BOT_TOKEN && CHAT_IDS.length > 0) {
+            axios.get(`https://api.telegram.org/bot${BOT_TOKEN}/getMe`, { timeout: 8000 })
                 .then(response => {
                     console.log('✅ Bot muvaffaqiyatli ulandi!');
                     console.log('Bot nomi:', response.data.result.first_name);
@@ -990,15 +1297,16 @@ if (require.main === module) {
                     console.error('❌ Bot ulanishda xato:', error.message);
                 });
 
-            // Chat ID ni tekshirish
-            axios.get(`https://api.telegram.org/bot${BOT_TOKEN}/getChat?chat_id=${CHAT_ID}`)
-                .then(response => {
-                    console.log('✅ Chat ma\'lumotlari olish muvaffaqiyatli!');
-                    console.log('Chat nomi:', response.data.result.first_name || response.data.result.title);
-                })
-                .catch(error => {
-                    console.error('⚠️ Chat ID xato yoki bot bu chatda emas:', error.message);
-                });
+            // Har bir Chat ID ni tekshirish (bot chatni "Start" qilmagan bo'lsa buyurtma bormaydi)
+            CHAT_IDS.forEach(id => {
+                axios.get(`https://api.telegram.org/bot${BOT_TOKEN}/getChat`, { params: { chat_id: id }, timeout: 8000 })
+                    .then(response => {
+                        console.log('✅ Chat topildi:', response.data.result.first_name || response.data.result.title);
+                    })
+                    .catch(error => {
+                        console.error(`⚠️ Chat ID ${id} xato yoki bot bu chatda emas (botga /start yozing):`, error.message);
+                    });
+            });
         }
     });
 }

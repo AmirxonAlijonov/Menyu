@@ -20,3 +20,8 @@ Thumbs.db
 
 # Package lock (optional - depends on project needs)
 # package-lock.json
+
+# Ichki/vaqtinchalik
+request-log.txt
+login_response.json
+data/settings.json

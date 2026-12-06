@@ -780,6 +780,40 @@
                         <span>🚪</span> Chiqish
                     </button>
                 </div>
+
+                <div class="card" style="margin-top: 20px;">
+                    <h2 style="margin-bottom: 8px;">🔑 Admin paroli</h2>
+                    <p id="passwordInfo" style="color: var(--text-secondary); margin-bottom: 16px;">Yuklanmoqda...</p>
+                    <div class="form-group">
+                        <label for="pwCurrent">Joriy parol</label>
+                        <div style="display:flex; gap:8px;">
+                            <input type="password" id="pwCurrent" autocomplete="current-password" style="flex:1;">
+                            <button type="button" class="btn btn-secondary" onclick="togglePw('pwCurrent', this)" title="Ko'rsatish / yashirish">👁️</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="pwNew">Yangi parol (kamida 6 ta belgi)</label>
+                        <div style="display:flex; gap:8px;">
+                            <input type="password" id="pwNew" autocomplete="new-password" style="flex:1;">
+                            <button type="button" class="btn btn-secondary" onclick="togglePw('pwNew', this)" title="Ko'rsatish / yashirish">👁️</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="pwRepeat">Yangi parolni takrorlang</label>
+                        <div style="display:flex; gap:8px;">
+                            <input type="password" id="pwRepeat" autocomplete="new-password" style="flex:1;">
+                            <button type="button" class="btn btn-secondary" onclick="togglePw('pwRepeat', this)" title="Ko'rsatish / yashirish">👁️</button>
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary" onclick="changePassword()">💾 Parolni o'zgartirish</button>
+                        <button type="button" class="btn btn-danger" id="pwResetBtn" onclick="resetPassword()">🗑️ Saqlangan parolni o'chirish</button>
+                    </div>
+                    <p style="color: var(--text-secondary); font-size: 13px; margin-top: 14px;">
+                        Parol xavfsizlik uchun xesh ko'rinishida saqlanadi, shuning uchun uni keyinroq ko'rib bo'lmaydi (👁️ faqat o'zingiz yozayotgan matnni ko'rsatadi).
+                        "Saqlangan parolni o'chirish" panelda o'rnatilgan parolni olib tashlab, <code>.env</code> dagi <code>ADMIN_PASSWORD</code> ga qaytaradi — parolsiz kirishga ruxsat berilmaydi.
+                    </p>
+                </div>
             </div>
         </main>
     </div>
@@ -814,7 +848,7 @@
                     </div>
                     <div class="form-group">
                         <label for="itemImage">Rasm URL</label>
-                        <input type="url" id="itemImage" placeholder="https://example.com/image.jpg">
+                        <input type="text" id="itemImage" placeholder="/images/taom.jpg yoki https://...">
                     </div>
                     <div class="form-group">
                         <div class="checkbox-group">
