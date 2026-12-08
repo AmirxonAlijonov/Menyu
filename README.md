@@ -26,6 +26,11 @@ Ishga tushganda konsolda "✅ Bot muvaffaqiyatli ulandi" va "✅ Chat topildi" c
 ## Menyuni boshqarish
 Admin panelda qo'shilgan, o'zgartirilgan yoki o'chirilgan kategoriya va taomlar saytda 1 daqiqa ichida (yoki sahifa qayta ochilganda) avtomatik yangilanadi. Bo'sh kategoriya saytda ko'rinmaydi. O'chirilgan taom mijozning savatidan ham olib tashlanadi va buyurtma qilib bo'lmaydi.
 
+## Mahsulot turlari (admin panel)
+- **Oddiy:** nom, narx, rasm.
+- **Hajmli:** "Hajm variantlari" belgilanib, har qatorga `nomi | narxi` yoziladi (masalan `Yarim | 35000`). Asosiy narx — birinchi qator.
+- **Og'irlikli:** "Og'irlik bo'yicha sotiladi" belgilanadi; narx **1 kg** uchun yoziladi, minimal og'irlik gramm bilan.
+
 ## Buyurtma qanday ishlaydi
 - Narx serverda `data/menu.json` dan hisoblanadi (mijoz o'zgartira olmaydi). Xizmat haqi 8%.
 - Telegramga yuborilmasa, buyurtma admin panelda "⚠️ botga yuborilmagan" belgisi bilan qoladi, 🔁 tugmasi bilan qayta yuboriladi.

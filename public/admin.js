@@ -49,6 +49,7 @@ function esc(v) {
 }
 function money(n) { return Number(n || 0).toLocaleString('en-US') + " so'm"; }
 function orderPlace(o) {
+    if (o.divanNumber) return 'Divan: ' + o.divanNumber;
     if (o.tabchaNumber) return 'Tabchan: ' + o.tabchaNumber;
     if (o.kabinaNumber) return 'Kabina: ' + o.kabinaNumber;
     if (o.tableNumber) return 'Stol: ' + o.tableNumber;
@@ -490,6 +491,8 @@ function openItemModal(itemId = null) {
             document.getElementById('itemHasSizes').checked = item.hasSizes || false;
             document.getElementById('itemHasWeight').checked = item.hasWeight || false;
             document.getElementById('itemAvailable').checked = item.available !== false;
+            document.getElementById('itemSizes').value = sizesToText(item.sizes);
+            document.getElementById('itemMinWeight').value = item.minWeight || 300;
         }
     } else {
         // Create mode
@@ -498,9 +501,47 @@ function openItemModal(itemId = null) {
         document.getElementById('itemId').value = '';
         document.getElementById('itemCategory').value = currentCategory || Object.keys(categoriesData)[0];
         document.getElementById('itemAvailable').checked = true;
+        document.getElementById('itemSizes').value = '';
+        document.getElementById('itemMinWeight').value = 300;
     }
+    toggleItemOptions();
     
     modal.classList.add('active');
+}
+
+// Hajm / og'irlik maydonlarini ko'rsatish (ikkalasi bir vaqtda bo'lmaydi)
+function toggleItemOptions(changed) {
+    const sizes = document.getElementById('itemHasSizes');
+    const weight = document.getElementById('itemHasWeight');
+    if (changed === 'sizes' && sizes.checked) weight.checked = false;
+    if (changed === 'weight' && weight.checked) sizes.checked = false;
+    document.getElementById('itemSizesGroup').style.display = sizes.checked ? 'block' : 'none';
+    document.getElementById('itemWeightGroup').style.display = weight.checked ? 'block' : 'none';
+}
+
+// {key:{desc,price}} -> "nomi | narxi" qatorlari
+function sizesToText(sizes) {
+    if (!sizes || typeof sizes !== 'object') return '';
+    return Object.keys(sizes).map(k => `${sizes[k].desc || k} | ${sizes[k].price}`).join('\n');
+}
+
+// "nomi | narxi" qatorlari -> {key:{desc,price}}; eski kalitlar (masalan 0.5l) saqlanadi
+function textToSizes(text, previous) {
+    const result = {};
+    const prev = previous && typeof previous === 'object' ? previous : {};
+    for (const line of String(text || '').split('\n')) {
+        if (!line.trim()) continue;
+        const parts = line.split('|');
+        if (parts.length < 2) return { error: `"${line.trim()}" — "nomi | narxi" ko'rinishida yozing` };
+        const name = parts[0].trim();
+        const price = parseInt(parts.slice(1).join('|').replace(/[^\d]/g, ''), 10) || 0;
+        if (!name || price <= 0) return { error: `"${line.trim()}" — nom yoki narx noto'g'ri` };
+        const existing = Object.keys(prev).find(k => (prev[k].desc || k) === name);
+        let key = existing || name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'v' + (Object.keys(result).length + 1);
+        while (result[key]) key += '_';
+        result[key] = { desc: name, price };
+    }
+    return { sizes: result };
 }
 
 function closeItemModal() {
@@ -533,7 +574,30 @@ async function saveItem() {
         return;
     }
     
-    const priceValue = parseInt(price.replace(/[^\d]/g, '')) || 0;
+    let priceText = price;
+    let sizes;
+    let minWeight;
+    if (hasSizes) {
+        const previous = id ? (findItemById(id) || {}).sizes : null;
+        const parsed = textToSizes(document.getElementById('itemSizes').value, previous);
+        if (parsed.error || Object.keys(parsed.sizes).length === 0) {
+            showToast(parsed.error || 'Hajm variantlarini kiriting (masalan: Yarim | 35000)', 'error');
+            return;
+        }
+        sizes = parsed.sizes;
+        // Asosiy narx — birinchi hajmning narxi
+        priceText = Number(Object.values(sizes)[0].price).toLocaleString('en-US') + " so'm";
+    }
+    if (hasWeight) {
+        minWeight = parseInt(document.getElementById('itemMinWeight').value, 10) || 300;
+        if (minWeight < 50) { showToast('Minimal og\'irlik kamida 50 gramm bo\'lsin', 'error'); return; }
+    }
+    
+    const priceValue = parseInt(priceText.replace(/[^\d]/g, '')) || 0;
+    if (priceValue <= 0) {
+        showToast('Narx noto\'g\'ri', 'error');
+        return;
+    }
     
     try {
         if (id) {
@@ -541,13 +605,16 @@ async function saveItem() {
             await apiRequest(`/api/admin/menu/${id}`, {
                 method: 'PUT',
                 body: JSON.stringify({
+                    category,
                     title,
                     description,
-                    price,
+                    price: priceText,
                     priceValue,
                     image,
                     hasSizes,
+                    ...(hasSizes ? { sizes } : {}),
                     hasWeight,
+                    ...(hasWeight ? { minWeight, baseWeight: 1000 } : {}),
                     available
                 })
             });
@@ -560,11 +627,13 @@ async function saveItem() {
                     category,
                     title,
                     description,
-                    price,
+                    price: priceText,
                     priceValue,
                     image,
                     hasSizes,
+                    ...(hasSizes ? { sizes } : {}),
                     hasWeight,
+                    ...(hasWeight ? { minWeight, baseWeight: 1000 } : {}),
                     available
                 })
             });
@@ -576,10 +645,7 @@ async function saveItem() {
         menuData = await apiRequest('/api/admin/menu');
         loadMenuItems(category);
         loadDashboard();
-        // O'zgarish darhol asosiy menyuda ko'rinishi uchun bir sondan keyin
-        // asosiy menyuga yo'naltiramiz.
-        showToast('🔄 O\'zgarish saqlandi. Asosiy menyuga o\'tilmoqda...');
-        setTimeout(() => { window.location.href = '/'; }, 1200);
+        // Saytdagi menyu o'zi yangilanadi (sahifa qayta ochilganda yoki ~1 daqiqada) — adminni chiqarib yuborish shart emas.
     } catch (error) {
         showToast('Xatolik: ' + error.message, 'error');
     }
@@ -605,10 +671,7 @@ async function deleteItem(itemId) {
         menuData = await apiRequest('/api/admin/menu');
         loadMenuItems(item?.category || currentCategory);
         loadDashboard();
-        // O'zgarish darhol asosiy menyuda ko'rinishi uchun bir sondan keyin
-        // asosiy menyuga yo'naltiramiz.
-        showToast('🔄 O\'zgarish saqlandi. Asosiy menyuga o\'tilmoqda...');
-        setTimeout(() => { window.location.href = '/'; }, 1200);
+        // Saytdagi menyu o'zi yangilanadi (sahifa qayta ochilganda yoki ~1 daqiqada) — adminni chiqarib yuborish shart emas.
     } catch (error) {
         showToast('Xatolik: ' + error.message, 'error');
     }

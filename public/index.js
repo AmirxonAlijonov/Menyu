@@ -147,10 +147,10 @@ const defaultFoodData = {
         {
             title: "Jiz",
             description: "Mol go'shtidan tayyorlangan mazali taom. Qiyma go'sht, piyoz va maxsus ziravorlar bilan.",
-            price: "260,000 so'm",
+            price: "280,000 so'm",
             hasWeight: true,
             baseWeight: 1000,
-            pricePerGram: 260,
+            pricePerGram: 280,
             minWeight: 300,
             image: "/images/main2_1.jpg"
         },
@@ -179,10 +179,10 @@ const defaultFoodData = {
         {
             title: "Vag'ori",
             description: "An'anaviy oshpazlik usulida tayyorlangan mazali Vag'ori taomi. Go'sht va sabzavotlar bilan pishiriladi.",
-            price: "260,000 so'm",
+            price: "280,000 so'm",
             hasWeight: true,
             baseWeight: 1000,
-            pricePerGram: 260,
+            pricePerGram: 280,
             minWeight: 300,
             image: "/images/main2_4.jpg"
         },
@@ -199,10 +199,10 @@ const defaultFoodData = {
         {
             title: "Mol Go'shtli Barbekyu",
             description: "Mol go'shtini maxsus barbekyu sousi bilan grillda pishirilgan mazali taom.",
-            price: "260,000 so'm",
+            price: "280,000 so'm",
             hasWeight: true,
             baseWeight: 1000,
-            pricePerGram: 260,
+            pricePerGram: 280,
             minWeight: 300,
             image: "/images/main2_6.jpg"
         },
@@ -237,20 +237,20 @@ const defaultFoodData = {
         {
             title: "Mol Go'shtli Qozon Kabob",
             description: "Qozonda pishirilgan mol go'shtli mazali kabob. Sabzavotlar va maxsus ziravorlar bilan.",
-            price: "260,000 so'm",
+            price: "280,000 so'm",
             hasWeight: true,
             baseWeight: 1000,
-            pricePerGram: 260,
+            pricePerGram: 280,
             minWeight: 300,
             image: "/images/main2_11.jpg"
         },
         {
             title: "Qo'y Go'shtli Qozon Kabob",
             description: "Qozonda pishirilgan qo'y go'shtli mazali kabob. Sabzavotlar va maxsus ziravorlar bilan.",
-            price: "260,000 so'm",
+            price: "280,000 so'm",
             hasWeight: true,
             baseWeight: 1000,
-            pricePerGram: 260,
+            pricePerGram: 280,
             minWeight: 300,
             image: "/images/main2_11.jpg"
         },
@@ -914,10 +914,11 @@ function newClientOrderId() {
 }
 
 function parseLocationFields(locationInfo) {
-    const out = { tableNumber: null, kabinaNumber: null, tabchaNumber: null, address: null };
+    const out = { tableNumber: null, kabinaNumber: null, tabchaNumber: null, divanNumber: null, address: null };
     if (locationInfo.includes('Stol raqami:')) out.tableNumber = locationInfo.replace('Stol raqami:', '').trim();
     else if (locationInfo.includes('Kabina raqami:')) out.kabinaNumber = locationInfo.replace('Kabina raqami:', '').trim();
     else if (locationInfo.includes('Tabchan raqami:')) out.tabchaNumber = locationInfo.replace('Tabchan raqami:', '').trim();
+    else if (locationInfo.includes('Divan raqami:')) out.divanNumber = locationInfo.replace('Divan raqami:', '').trim();
     else out.address = locationInfo;
     return out;
 }
@@ -993,7 +994,7 @@ async function submitOrder() {
     if (result.ok) {
         directOrderClientId = null;
         closeFullscreen();
-        const where = loc.tabchaNumber ? 'Tabchan: ' + loc.tabchaNumber : loc.kabinaNumber ? 'Kabina: ' + loc.kabinaNumber
+        const where = loc.divanNumber ? 'Divan: ' + loc.divanNumber : loc.tabchaNumber ? 'Tabchan: ' + loc.tabchaNumber : loc.kabinaNumber ? 'Kabina: ' + loc.kabinaNumber
             : loc.tableNumber ? 'Stol: ' + loc.tableNumber : 'Manzil: ' + loc.address;
         showToast('✅ Buyurtmangiz qabul qilindi!', `🎉 Buyurtmangiz muvaffaqiyatli yuborildi!\n\n📦 Mahsulot: ${name}\n📊 Miqdor: ${sel.quantity}\n💰 Mahsulot narxi: ${fmtNum(total)} so'm\n📍 ${where}\n\n✨ Rahmat!`, '#27ae60', '🎉');
     } else if (result.network) {
@@ -1387,6 +1388,8 @@ function checkout() {
             deliveryType = 'kabina';
         } else if (userLocation.address.includes('Tabchan raqami:')) {
             deliveryType = 'tabcha';
+        } else if (userLocation.address.includes('Divan raqami:')) {
+            deliveryType = 'divan';
         } else {
             deliveryType = 'address';
         }
@@ -1453,11 +1456,13 @@ function toggleTableInputInitial() {
     const stolContainer = document.getElementById('stolInputContainerInitial');
     const kabinaContainer = document.getElementById('kabineInputContainerInitial');
     const tabchaContainer = document.getElementById('tabchaInputContainerInitial');
+    const divanContainer = document.getElementById('divanInputContainerInitial');
 
     // Hide all first
     if (stolContainer) stolContainer.style.display = 'none';
     if (kabinaContainer) kabinaContainer.style.display = 'none';
     if (tabchaContainer) tabchaContainer.style.display = 'none';
+    if (divanContainer) divanContainer.style.display = 'none';
 
     // Show selected
     if (tableType === 'stol' && stolContainer) {
@@ -1466,6 +1471,8 @@ function toggleTableInputInitial() {
         kabinaContainer.style.display = 'flex';
     } else if (tableType === 'tabcha' && tabchaContainer) {
         tabchaContainer.style.display = 'flex';
+    } else if (tableType === 'divan' && divanContainer) {
+        divanContainer.style.display = 'flex';
     } else if (tableType === 'delivery') {
         // For delivery, we'll open the address modal directly
         document.getElementById('tableSelectModal').style.display = 'none';
@@ -1517,16 +1524,23 @@ function saveInitialLocation() {
         document.getElementById('tableSelectModal').style.display = 'none';
         showNotification('📍 ' + userLocation.address + ' tanlandi!');
         console.log('Location saved:', userLocation);
+    } else if (tableType === 'divan') {
+        // Divan: 1, 2, 3 yoki 4 (chegara raqamlari ham o'tadi); kasr va boshqa qiymatlar rad etiladi
+        locationNumber = String(document.getElementById('divanNumberInitial').value).trim();
+        if (!/^[1-4]$/.test(locationNumber)) {
+            alert('Iltimos, divan raqamini 1 dan 4 gacha bo\'lgan butun son kiriting!');
+            return;
+        }
+        userLocation.address = 'Divan raqami: ' + locationNumber;
+        userLocation.deliveryAvailable = false;
+
+        document.getElementById('tableSelectModal').style.display = 'none';
+        showNotification('📍 ' + userLocation.address + ' tanlandi!');
     } else if (tableType === 'delivery') {
         // Switch to address input modal
         document.getElementById('tableSelectModal').style.display = 'none';
         document.getElementById('locationModal').style.display = 'flex';
     }
-}
-
-// Close delivery location modal
-function closeLocationModal() {
-    document.getElementById('locationModal').style.display = 'none';
 }
 
 // Save delivery location

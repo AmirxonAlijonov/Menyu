@@ -12,6 +12,10 @@
  */
 
 require('dotenv').config();
+
+// Ba'zi tarmoqlarda (IPv6 sozlamasi buzuq bo'lganda) Telegram'ga ulanish "ENOTFOUND / ECONNRESET / timeout"
+// bilan yiqiladi. IPv4 ni birinchi tanlash buni hal qiladi (start buyrug'iga bog'liq emas).
+try { require('dns').setDefaultResultOrder('ipv4first'); } catch (e) { /* eski Node versiyasi */ }
 const express = require('express');
 const axios = require('axios');
 const fs = require('fs');
@@ -96,6 +100,43 @@ app.use((req, res, next) => {
 // ============================================
 const storage = require('./storage');
 
+// ---- Menyu ma'lumotlarini izchil holatga keltirish ----
+// Narx matni (price) mijoz ko'radigan asosiy qiymat. Undan priceValue va og'irlik narxi (pricePerGram)
+// hosil qilinadi — shunda admin narxni o'zgartirsa ham, sayt ko'rsatgan narx va hisoblangan narx bir xil bo'ladi.
+// (Ilgari "Jiz" narxi 280,000 ko'rinib, hisob 260 so'm/gramm bo'yicha ketardi.)
+function parseMenuPrice(v) {
+    if (typeof v === 'number') return Math.round(v) || 0;
+    return parseInt(String(v === undefined || v === null ? '' : v).replace(/[^\d]/g, ''), 10) || 0;
+}
+
+function normalizeMenuItem(item) {
+    if (!item || typeof item !== 'object') return item;
+    const pv = parseMenuPrice(item.price);
+    if (pv > 0) item.priceValue = pv;
+
+    const validSizes = item.sizes && typeof item.sizes === 'object'
+        ? Object.keys(item.sizes).filter(k => item.sizes[k] && Number(item.sizes[k].price) > 0)
+        : [];
+    // Hajm belgilangan, lekin hajmlar yo'q — sinuvchi holat (masalan "Sok Viko"), hajm o'chiriladi
+    if (item.hasSizes && validSizes.length === 0) item.hasSizes = false;
+    // Hajm va og'irlik bir vaqtda bo'lmaydi
+    if (item.hasSizes && item.hasWeight) item.hasWeight = false;
+
+    if (item.hasWeight) {
+        item.baseWeight = Number(item.baseWeight) > 0 ? Number(item.baseWeight) : 1000;
+        item.minWeight = Number(item.minWeight) > 0 ? Number(item.minWeight) : 300;
+        if (item.priceValue > 0) item.pricePerGram = item.priceValue / item.baseWeight;
+    }
+    return item;
+}
+
+function normalizeMenuData(data) {
+    if (data && data.items) {
+        Object.values(data.items).forEach(list => (Array.isArray(list) ? list : []).forEach(normalizeMenuItem));
+    }
+    return data;
+}
+
 let menuData = { categories: {}, items: {} };
 let ordersData = [];
 let settingsData = { adminPasswordHash: null, passwordChangedAt: null };
@@ -104,7 +145,7 @@ let settingsData = { adminPasswordHash: null, passwordChangedAt: null };
 // shuning uchun server endi ishga tushayotgan paytda kelgan so'rov bo'sh menyu ko'rmaydi.
 const initPromise = (async () => {
     try {
-        menuData = await storage.loadMenuData();
+        menuData = normalizeMenuData(await storage.loadMenuData());
         console.log('✅ Menu data loaded');
     } catch (e) {
         console.error('❌ Menu load xatosi:', e.message);
@@ -129,7 +170,7 @@ app.use('/api/', async (req, res, next) => {
     try {
         await initPromise;
         if (storage.kvEnabled) {
-            menuData = await storage.loadMenuData();
+            menuData = normalizeMenuData(await storage.loadMenuData());
             ordersData = await storage.loadOrdersData();
             settingsData = await storage.loadSettings();
         }
@@ -348,7 +389,7 @@ function buildOrderLine(raw) {
             unitPrice = Math.round(weight * Number(menuItem.pricePerGram));
             variant = `${weight} g`;
         } else {
-            unitPrice = parsePrice(menuItem.priceValue || menuItem.price);
+            unitPrice = parsePrice(menuItem.price) || parsePrice(menuItem.priceValue);
         }
     } else {
         if (!product) return { ok: false, error: 'Mahsulot nomi kiritilmagan' };
@@ -391,7 +432,8 @@ function buildOrderMessage(order) {
     text += `💳 <b>Jami to'lov: ${formatPrice(order.finalTotal)}</b>\n`;
     text += `━━━━━━━━━━━━━━━━━━\n`;
 
-    if (order.tabchaNumber) text += `🛏️ Tabchan raqami: <b>${e(order.tabchaNumber)}</b>\n`;
+    if (order.divanNumber) text += `🛋️ Divan raqami: <b>${e(order.divanNumber)}</b>\n`;
+    else if (order.tabchaNumber) text += `🛏️ Tabchan raqami: <b>${e(order.tabchaNumber)}</b>\n`;
     else if (order.kabinaNumber) text += `🚪 Kabina raqami: <b>${e(order.kabinaNumber)}</b>\n`;
     else if (order.tableNumber) text += `🪑 Stol raqami: <b>${e(order.tableNumber)}</b>\n`;
     else if (order.address) text += `📍 Manzil: ${e(order.address)}\n`;
@@ -422,7 +464,7 @@ app.post('/api/order', async (req, res) => {
 
     try {
         const body = req.body || {};
-        const { items, tableNumber, kabinaNumber, tabchaNumber, address } = body;
+        const { items, tableNumber, kabinaNumber, tabchaNumber, divanNumber, address } = body;
 
         if (!Array.isArray(items) || items.length === 0) {
             return res.status(400).json({ success: false, error: 'Mahsulotlar kiritilmagan' });
@@ -439,6 +481,11 @@ app.post('/api/order', async (req, res) => {
                 return res.status(400).json({ success: false, error: result.error });
             }
             lines.push(result.line);
+        }
+
+        // Divan: faqat 1, 2, 3 yoki 4
+        if (divanNumber !== undefined && divanNumber !== null && divanNumber !== '' && !/^[1-4]$/.test(String(divanNumber).trim())) {
+            return res.status(400).json({ success: false, error: 'Divan raqami 1 dan 4 gacha bo\'lishi kerak' });
         }
 
         const clean = (v, n = 80) => (v === undefined || v === null || v === '') ? null : String(v).trim().slice(0, n);
@@ -466,6 +513,7 @@ app.post('/api/order', async (req, res) => {
                 tableNumber: clean(tableNumber),
                 kabinaNumber: clean(kabinaNumber),
                 tabchaNumber: clean(tabchaNumber),
+                divanNumber: clean(divanNumber),
                 address: clean(address, 200),
                 comment: clean(body.comment, 200),
                 totalAmount,
@@ -738,6 +786,8 @@ app.post('/api/admin/menu', requireAdmin, asyncHandler(async (req, res) => {
         available: available !== false
     };
     
+    normalizeMenuItem(newItem);
+    if (!Array.isArray(menuData.items[category])) menuData.items[category] = [];
     menuData.items[category].push(newItem);
     await storage.saveMenuData(menuData);
     
@@ -766,6 +816,10 @@ app.put('/api/admin/menu/:id', requireAdmin, asyncHandler(async (req, res) => {
         return res.status(404).json({ error: 'Mahsulot topilmadi' });
     }
     
+    if (updates.price !== undefined && parseMenuPrice(updates.price) <= 0) {
+        return res.status(400).json({ error: 'Narx noto\'g\'ri' });
+    }
+
     // Update fields
     const allowedFields = ['title', 'description', 'price', 'priceValue', 'image', 'hasSizes', 'sizes', 'hasWeight', 'baseWeight', 'pricePerGram', 'minWeight', 'available'];
     allowedFields.forEach(field => {
@@ -779,10 +833,8 @@ app.put('/api/admin/menu/:id', requireAdmin, asyncHandler(async (req, res) => {
         menuData.items[foundCategory].splice(idx, 1);
         menuData.items[updates.category].push(foundItem);
     }
-    // Narx o'zgarganda priceValue ham yangilansin (aks holda eski qiymat qolib ketardi)
-    if (updates.price !== undefined && updates.priceValue === undefined) {
-        foundItem.priceValue = parsePrice(updates.price);
-    }
+    // priceValue, og'irlik narxi va hajm/og'irlik belgilari narx matniga moslanadi
+    normalizeMenuItem(foundItem);
     
     await storage.saveMenuData(menuData);
     
@@ -1033,14 +1085,15 @@ app.post('/api/notify-offline', async (req, res) => {
         return res.status(429).json({ success: false, error: 'Juda ko\'p so\'rov' });
     }
 
-    const { product, quantity, price, tableNumber, kabinaNumber, tabchaNumber } = req.body || {};
+    const { product, quantity, price, tableNumber, kabinaNumber, tabchaNumber, divanNumber } = req.body || {};
     if (!product) {
         return res.status(400).json({ success: false, error: 'Mahsulot kiritilmagan' });
     }
     const e = escapeHtml;
 
     let locationText = '';
-    if (tabchaNumber) locationText = `🛏️ Tabchan: ${e(tabchaNumber)}`;
+    if (divanNumber) locationText = `🛋️ Divan: ${e(divanNumber)}`;
+    else if (tabchaNumber) locationText = `🛏️ Tabchan: ${e(tabchaNumber)}`;
     else if (kabinaNumber) locationText = `🚪 Kabina: ${e(kabinaNumber)}`;
     else if (tableNumber) locationText = `🪑 Stol: ${e(tableNumber)}`;
 
@@ -1169,7 +1222,11 @@ function formatPrice(amount) {
     return Number(amount || 0).toLocaleString('en-US') + " so'm";
 }
 
-const TELEGRAM_TIMEOUT_MS = 4500;
+// Vercel funksiyasi ~10 soniya bilan cheklangan, shuning uchun u yerda qisqa kutamiz.
+// O'z kompyuteringizda (sekin yoki beqaror tarmoq) esa uzoqroq kutib, ko'proq urinamiz.
+const ON_VERCEL = !!process.env.VERCEL;
+const TELEGRAM_TIMEOUT_MS = ON_VERCEL ? 4500 : 15000;
+const TELEGRAM_ATTEMPTS = ON_VERCEL ? 2 : 3;
 
 async function postToTelegram(chatId, text, parseMode) {
     const payload = { chat_id: chatId, text, disable_web_page_preview: true };
@@ -1200,7 +1257,7 @@ async function sendToTelegram(message, chatId = null) {
 
     for (const target of targets) {
         let sent = false;
-        for (let attempt = 1; attempt <= 2 && !sent; attempt++) {
+        for (let attempt = 1; attempt <= TELEGRAM_ATTEMPTS && !sent; attempt++) {
             try {
                 await postToTelegram(target, message, 'HTML');
                 sent = true;
@@ -1222,7 +1279,7 @@ async function sendToTelegram(message, chatId = null) {
                 const retryable = !status || status >= 500 || status === 429;
                 console.error(`❌ Telegram xato (chat ${target}, urinish ${attempt}): ${lastError}`);
                 if (!retryable) break; // 401/403/400(chat not found) — qayta urinish foydasiz
-                if (attempt < 2) await new Promise(r => setTimeout(r, 400));
+                if (attempt < TELEGRAM_ATTEMPTS) await new Promise(r => setTimeout(r, 700));
             }
         }
         if (sent) delivered++;
@@ -1287,19 +1344,21 @@ if (require.main === module) {
 
         // Bot ishga tushganligini tekshirish
         if (BOT_TOKEN && CHAT_IDS.length > 0) {
-            axios.get(`https://api.telegram.org/bot${BOT_TOKEN}/getMe`, { timeout: 8000 })
+            const checkBot = (attempt = 1) => axios.get(`https://api.telegram.org/bot${BOT_TOKEN}/getMe`, { timeout: 15000 })
                 .then(response => {
                     console.log('✅ Bot muvaffaqiyatli ulandi!');
                     console.log('Bot nomi:', response.data.result.first_name);
                     console.log('Bot username:', '@' + response.data.result.username);
                 })
                 .catch(error => {
-                    console.error('❌ Bot ulanishda xato:', error.message);
+                    if (attempt < 2) return checkBot(attempt + 1);
+                    console.warn('⚠️ Bot tekshiruvi bajarilmadi (' + error.message + '). Tarmoq sekin bo\'lishi mumkin — buyurtmalar baribir qayta uriniladi.');
                 });
+            checkBot();
 
             // Har bir Chat ID ni tekshirish (bot chatni "Start" qilmagan bo'lsa buyurtma bormaydi)
             CHAT_IDS.forEach(id => {
-                axios.get(`https://api.telegram.org/bot${BOT_TOKEN}/getChat`, { params: { chat_id: id }, timeout: 8000 })
+                axios.get(`https://api.telegram.org/bot${BOT_TOKEN}/getChat`, { params: { chat_id: id }, timeout: 15000 })
                     .then(response => {
                         console.log('✅ Chat topildi:', response.data.result.first_name || response.data.result.title);
                     })

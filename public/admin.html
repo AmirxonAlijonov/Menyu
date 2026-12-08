@@ -852,15 +852,25 @@
                     </div>
                     <div class="form-group">
                         <div class="checkbox-group">
-                            <input type="checkbox" id="itemHasSizes">
+                            <input type="checkbox" id="itemHasSizes" onchange="toggleItemOptions('sizes')">
                             <label for="itemHasSizes">Hajm variantlari mavjud</label>
                         </div>
                     </div>
+                    <div class="form-group" id="itemSizesGroup" style="display: none;">
+                        <label for="itemSizes">Hajmlar (har qatorda bittadan: <b>nomi | narxi</b>)</label>
+                        <textarea id="itemSizes" rows="4" placeholder="Yarim | 35000&#10;Butun | 70000"></textarea>
+                        <small style="color: var(--text-secondary);">Asosiy narx sifatida birinchi qatordagi narx ishlatiladi. Masalan: <code>0.5 litr | 8000</code></small>
+                    </div>
                     <div class="form-group">
                         <div class="checkbox-group">
-                            <input type="checkbox" id="itemHasWeight">
+                            <input type="checkbox" id="itemHasWeight" onchange="toggleItemOptions('weight')">
                             <label for="itemHasWeight">Og'irlik bo'yicha sotiladi</label>
                         </div>
+                    </div>
+                    <div class="form-group" id="itemWeightGroup" style="display: none;">
+                        <label for="itemMinWeight">Minimal og'irlik (gramm)</label>
+                        <input type="number" id="itemMinWeight" min="50" step="50" placeholder="300">
+                        <small style="color: var(--text-secondary);">Yuqoridagi narx <b>1 kg</b> uchun hisoblanadi (masalan 280,000 so'm = 1 kg).</small>
                     </div>
                     <div class="form-group">
                         <div class="checkbox-group">

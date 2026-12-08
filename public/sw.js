@@ -1,8 +1,8 @@
                         // Service Worker - PWA uchun (cache-first strategiyasi)
-const CACHE_NAME = 'alsafar-menu-v8';
-const STATIC_CACHE = 'alsafar-static-v8';
+const CACHE_NAME = 'alsafar-menu-v10';
+const STATIC_CACHE = 'alsafar-static-v10';
 const IMAGE_CACHE = 'alsafar-images-v2';
-const API_CACHE = 'alsafar-api-cache-v3';
+const API_CACHE = 'alsafar-api-cache-v4';
 
 // Assets to cache immediately
 const staticAssets = [
@@ -103,7 +103,7 @@ self.addEventListener('fetch', (event) => {
                             // Cache API faqat GET so'rovlarini qo'llab-quvvatlaydi.
                             // Har qanday xatolik (masalan, "Request method 'DELETE'
                             // is unsupported") konsolga chiqmasligi uchun .catch(()=>{}).
-                            if (response && response.status === 200 && event.request.method === 'GET') {
+                            if (response && response.status === 200 && event.request.method === 'GET' && pathname === '/api/menu') {
                                 apiCache.put(event.request, response.clone()).catch(() => {});
                             }
                             return response;
@@ -246,16 +246,16 @@ function getFallbackMenu() {
             { title: "Grechka", description: "Grechka yoki sovuq - go'sht va sabzavotlar bilan tayyorlangan mazali taom.", price: "40,000 so'm", hasSizes: true, sizes: { "Butun": { price: 40000, desc: "Butun" }, "Yarim": { price: 35000, desc: "Yarim" } }, image: "/images/main1_2.jpg" },
             { title: "Ko'za Sho'rva", description: "Ko'zada tayyorlangan go'sht va sabzavotli an'anaviy sho'rva.", price: "80,000 so'm", hasSizes: true, sizes: { "Butun": { price: 80000, desc: "Butun" }, "Yarim": { price: 40000, desc: "Yarim" } }, image: "/images/main1_3.jpg" },
             { title: "Tushonka Sho'rva", description: "Tushonka go'shtidan tayyorlangan mazali va to'qimali sho'rva. An'anaviy usulda pishiriladi.", price: "40,000 so'm", hasSizes: true, sizes: { "Butun": { price: 40000, desc: "Butun" }, "Yarim": { price: 35000, desc: "Yarim" } }, image: "/images/main1_4.jpg" },
-            { title: "Jiz", description: "Mol go'shtidan tayyorlangan mazali taom. Qiyma go'sht, piyoz va maxsus ziravorlar bilan.", price: "260,000 so'm", hasWeight: true, baseWeight: 1000, pricePerGram: 260, minWeight: 300, image: "/images/main2_1.jpg" },
+            { title: "Jiz", description: "Mol go'shtidan tayyorlangan mazali taom. Qiyma go'sht, piyoz va maxsus ziravorlar bilan.", price: "280,000 so'm", hasWeight: true, baseWeight: 1000, pricePerGram: 280, minWeight: 300, image: "/images/main2_1.jpg" },
             { title: "Tabaka", description: "Butun tovuqni yog'da press bilan bosib tayyorlangan shirali va mazali taom.", price: "60,000 so'm", hasSizes: true, sizes: { "Butun": { price: 60000, desc: "Butun tabaka" }, "Yarim": { price: 35000, desc: "Yarim tabaka" } }, image: "" },
             { title: "Jo'ja", description: "Mazali jo'ja go'shti. Turli xil ziravorlar bilan tayyorlangan.", price: "50,000 so'm", hasSizes: true, sizes: { "Butun": { price: 50000, desc: "Butun jo'ja" }, "Yarim": { price: 40000, desc: "Yarim jo'ja" } }, image: "/images/main2_3.jpg" },
-            { title: "Vag'ori", description: "An'anaviy oshpazlik usulida tayyorlangan mazali Vag'ori taomi. Go'sht va sabzavotlar bilan pishiriladi.", price: "260,000 so'm", hasWeight: true, baseWeight: 1000, pricePerGram: 260, minWeight: 300, image: "/images/main2_4.jpg" },
+            { title: "Vag'ori", description: "An'anaviy oshpazlik usulida tayyorlangan mazali Vag'ori taomi. Go'sht va sabzavotlar bilan pishiriladi.", price: "280,000 so'm", hasWeight: true, baseWeight: 1000, pricePerGram: 280, minWeight: 300, image: "/images/main2_4.jpg" },
             { title: "KFS", description: "Maxsus marinadlangan qovurilgan tovuq va qovurilgan kartoshka (fri) bilan. KFS - mashhur fast food taomi.", price: "80,000 so'm", hasWeight: true, baseWidth: 1000, pricePerGram: 80, minWeight: 300, image: "/images/main2_5.jpg" },
-            { title: "Barbekyu", description: "Go'shtni maxsus barbekyu sousi bilan grillda pishirilgan mazali taom.", price: "260,000 so'm", hasWeight: true, baseWeight: 1000, pricePerGram: 260, minWeight: 300, image: "/images/main2_6.jpg" },
+            { title: "Barbekyu", description: "Go'shtni maxsus barbekyu sousi bilan grillda pishirilgan mazali taom.", price: "280,000 so'm", hasWeight: true, baseWeight: 1000, pricePerGram: 280, minWeight: 300, image: "/images/main2_6.jpg" },
             { title: "Mol Go'shti Shashlik", description: "Maxsus marinadlangan mol go'shtidan tayyorlangan shirali shashlik. Uzun vaqt davomida kokilarda pishiriladi va ajoyib ta'mga ega bo'ladi.", price: "30,000 so'm", image: "" },
             { title: "Qo'y Go'shti Shashlik", description: "Maxsus marinadlangan qo'y go'shtidan tayyorlangan shirali shashlik. Uzun vaqt davomida kokilarda pishiriladi va ajoyib ta'mga ega bo'ladi.", price: "35,000 so'm", image: "/images/main2_9.jpg" },
             { title: "Qiyma (G'ijduvon) Shashlik", description: "G'ijduvon usulida tayyorlangan qiyma go'sht shashlik. Maxsus ziravorlar bilan marinadlangan va kokilarda pishirilgan mazali taom.", price: "27,500 so'm", image: "/images/main2_10.jpg" },
-            { title: "Qozon Kabob", description: "Qozonda pishirilgan mazali kabob. Go'sht, sabzavotlar va maxsus ziravorlar bilan.", price: "260,000 so'm", hasWeight: true, baseWeight: 1000, pricePerGram: 260, minWeight: 300, image: "/images/main2_11.jpg" },
+            { title: "Qozon Kabob", description: "Qozonda pishirilgan mazali kabob. Go'sht, sabzavotlar va maxsus ziravorlar bilan.", price: "280,000 so'm", hasWeight: true, baseWeight: 1000, pricePerGram: 280, minWeight: 300, image: "/images/main2_11.jpg" },
             { title: "Manti", description: "Go'sht va sabzavotlar bilan tayyorlangan an'anaviy O'zbek taomi. Bug'da pishiriladi.", price: "7,000 so'm", image: "" },
             { title: "Tandir Somsa", description: "Tandirda pishirilgan go'shtli an'anaviy somsa.", price: "15,000 so'm", image: "/images/main2_13.jpg" }
         ],

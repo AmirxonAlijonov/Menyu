@@ -151,7 +151,7 @@
         "hasSizes": false,
         "hasWeight": true,
         "baseWeight": 1000,
-        "pricePerGram": 260,
+        "pricePerGram": 280,
         "minWeight": 300,
         "available": true,
         "imageSource": "https://adrastravel.com/wp-content/uploads/2023/04/jiz.jpg"
@@ -209,7 +209,7 @@
         "hasSizes": false,
         "hasWeight": true,
         "baseWeight": 1000,
-        "pricePerGram": 260,
+        "pricePerGram": 280,
         "minWeight": 300,
         "available": true,
         "imageSource": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSlYjrX2TZPKi5lhLkyTGO6RwbqlRk_EvyNlQ&s"
@@ -239,7 +239,7 @@
         "hasSizes": false,
         "hasWeight": true,
         "baseWeight": 1000,
-        "pricePerGram": 260,
+        "pricePerGram": 280,
         "minWeight": 300,
         "available": true,
         "imageSource": "https://img.theepochtimes.com/assets/uploads/2021/05/31/shutterstock_1828017947-1-1080x720.jpg"
@@ -304,7 +304,7 @@
         "hasSizes": false,
         "hasWeight": true,
         "baseWeight": 1000,
-        "pricePerGram": 260,
+        "pricePerGram": 280,
         "minWeight": 300,
         "available": true,
         "imageSource": "https://makepedia.uz/wp-content/uploads/2018/04/qozon-kabob.jpg"
@@ -587,9 +587,8 @@
         "description": "Tabiiy mevalardan tayyorlandan mevali ichimlik",
         "price": "20,000 so'm",
         "priceValue": 20000,
-        "image": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS0br7FtgeODgPx0G5dzUO52t7es22uNTeMatD8xFvWOfbPj1CN4uhBiFc&s=10",
-        "hasSizes": true,
-        "sizes": {},
+        "image": "/images/sok_viko.jpg",
+        "hasSizes": false,
         "hasWeight": false,
         "baseWeight": 1000,
         "pricePerGram": 0,

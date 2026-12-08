@@ -60,3 +60,21 @@
 - O'chirilgan/"mavjud emas" taom savatdan olib tashlanadi, serverda buyurtma rad etiladi.
 - Mahsulotni boshqa kategoriyaga ko'chirish; kategoriya ID si tekshiriladi.
 - Server ishga tushayotganda kelgan so'rov bo'sh menyu ko'rmaydi (initPromise).
+
+## Yangi suratlar (public/images/)
+- halisa.jpg, meva.jpg, non_katta.jpg, non_kichik.jpg, qanot_shashlik.jpg, set.jpg — saytdagi kartochka nisbatiga (1.6:1) kesilgan, kamera yozuvi ("nubia A57 / sana") olib tashlangan, hajmi 100-130 KB gacha kichraytirilgan, EXIF o'chirilgan.
+- Admin panelda mahsulotga rasm berish: rasm maydoniga `/images/meva.jpg` kabi yo'l yoziladi (fayl nomi kichik harflarda!).
+
+## Divan (1-4)
+- Joylashuv tanlashga "Divan (1-4)" qo'shildi: 1, 2, 3 va 4 qabul qilinadi (chegara raqamlari ham); 0, 5, kasr va harflar rad etiladi (saytda ham, serverda ham).
+- Telegram xabarida "🛋️ Divan raqami: N", admin panelda "Divan: N" ko'rinadi.
+
+## Umumiy tekshiruv va tuzatishlar (so'nggi tur)
+- **Narx xatosi:** og'irlik bilan sotiladigan taomlarda (Jiz, Vag'ori, Barbekyu, Qozon Kabob) ko'rsatilgan narx 280,000 edi, hisob esa 260 so'm/gramm bo'yicha ketardi. Endi gramm narxi har doim narx matnidan hisoblanadi (yuklanganda, yaratganda va tahrirlaganda), `menu.json` tuzatildi, offlayn zaxira menyu ham yangilandi.
+- **Sok Viko:** "hajmli" deb belgilangan, lekin hajmlari bo'sh edi — tuzatildi; tashqi (Google) rasm havolasi o'rniga `/images/sok_viko.jpg` ulandi.
+- **Admin forma:** hajm variantlari (`nomi | narxi`) va minimal og'irlik maydonlari qo'shildi (avval belgi qo'yib bo'lardi-yu, hajmlarni kiritib bo'lmasdi). Hajm va og'irlik bir vaqtda tanlanmaydi.
+- **Admin forma:** tahrirlashda kategoriya o'zgartirilsa, mahsulot haqiqatan ko'chadi (avval jimgina e'tiborsiz qoldirilardi).
+- **Admin forma:** har saqlashda asosiy sahifaga uloqtirib yuborish olib tashlandi — ketma-ket bir nechta mahsulot qo'shsa bo'ladi.
+- **Service worker:** admin ma'lumotlari (buyurtmalar) brauzer keshiga yozilmaydi, faqat `/api/menu` keshlanadi.
+- **Rasmlar:** 10 ta katta rasm siqildi (2.6 MB → 1 MB, nomlari va formati o'sha-o'sha, ko'rinishi o'zgarmadi).
+- **Kod:** `closeLocationModal` takroriy funksiyasi olib tashlandi; `server.js` ichiga IPv4-birinchi DNS sozlamasi kiritildi (Telegram'ga ulanish muammosi uchun; start buyrug'iga bog'liq emas).
