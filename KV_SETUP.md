@@ -37,3 +37,17 @@ qo'llaniladi.
 ## KV ni tozalash (agar boshidan boshlasangiz)
 Vercel Dashboard → Storage → `menu-kv` → **Data** → `menu` va `orders` kalitlarini
 o'chirib tashlang. Keyingi so'rovda ma'lumot `data/menu.json` dan qayta seed qilinadi.
+
+
+## "KV (Redis) ga saqlab bo'lmadi" xatosi chiqsa
+
+Admin panel → **Sozlamalar → 🗄️ Saqlash bazasi → "KV ni tekshirish"** tugmasi sababini ko'rsatadi. Odatda:
+
+| Xabar | Nima qilish kerak |
+|---|---|
+| "KV_REST_API_URL / TOKEN noto'g'ri yoki baza o'chirilgan" | Vercel → Storage da **Upstash for Redis** yarating (holati *Uninstalled* bo'lmasin), loyihaga **KV** prefiksi bilan ulang, eski `KV_*` o'zgaruvchilarni o'chiring, **Redeploy**. |
+| "faqat o'qish uchun (read-only) token" | `KV_REST_API_TOKEN` o'rniga `KV_REST_API_READ_ONLY_TOKEN` qo'yilgan — to'liq tokenni qo'ying. |
+| "so'rov limiti tugagan" | Bepul tarifda kunlik/oylik limit bor. Ertasiga tiklanadi yoki Upstash'da tarifni oshiring. |
+| "aloqa yo'q" | URL noto'g'ri yoki baza o'chirilgan. |
+
+Eslatma: `redis-...` nomli oddiy "Redis" bazasi faqat `KV_REDIS_URL` beradi — bu loyiha uchun yaramaydi, kerak bo'lgani **Upstash for Redis** (`KV_REST_API_URL` va `KV_REST_API_TOKEN` beradigan).

@@ -126,6 +126,29 @@ async function login(password) {
 // ============================================
 // PAROLNI BOSHQARISH
 // ============================================
+async function checkKvStatus() {
+    const el = document.getElementById('kvStatus');
+    el.style.color = 'var(--text-secondary)';
+    el.textContent = '⏳ Tekshirilmoqda...';
+    try {
+        const d = await apiRequest('/api/admin/kv-status');
+        if (!d.enabled) {
+            el.textContent = d.onVercel
+                ? '⚠️ KV ulanmagan: Vercel\'da o\'zgarishlar saqlanmaydi. Storage\'dan Upstash Redis ulang (KV_SETUP.md).'
+                : 'ℹ️ KV ulanmagan — ma\'lumotlar shu kompyuterdagi fayllarda saqlanadi (bu kompyuterda normal).';
+        } else if (d.ok) {
+            el.style.color = '#27ae60';
+            el.textContent = `✅ KV ishlayapti (${d.ms} ms). Buyurtmalar: ${d.ordersCount} ta (${d.ordersKB} KB), menyu: ${d.menuKB} KB.`;
+        } else {
+            el.style.color = '#e74c3c';
+            el.textContent = '❌ KV ishlamayapti: ' + (d.hint || d.message || 'noma\'lum xato') + (d.hint && d.message ? ' (texnik: ' + d.message + ')' : '');
+        }
+    } catch (e) {
+        el.style.color = '#e74c3c';
+        el.textContent = 'Tekshirib bo\'lmadi: ' + e.message;
+    }
+}
+
 function togglePw(inputId, btn) {
     const el = document.getElementById(inputId);
     const show = el.type === 'password';

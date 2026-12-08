@@ -78,3 +78,10 @@
 - **Service worker:** admin ma'lumotlari (buyurtmalar) brauzer keshiga yozilmaydi, faqat `/api/menu` keshlanadi.
 - **Rasmlar:** 10 ta katta rasm siqildi (2.6 MB → 1 MB, nomlari va formati o'sha-o'sha, ko'rinishi o'zgarmadi).
 - **Kod:** `closeLocationModal` takroriy funksiyasi olib tashlandi; `server.js` ichiga IPv4-birinchi DNS sozlamasi kiritildi (Telegram'ga ulanish muammosi uchun; start buyrug'iga bog'liq emas).
+
+## KV xatosi va ma'lumotlar xavfsizligi
+- **Buyurtmani o'chirishda "KV xatosi":** xato endi sababi bilan tushunarli xabar beradi (limit tugagan / token noto'g'ri / read-only token / aloqa yo'q). Admin panelda Sozlamalar → "KV ni tekshirish" tugmasi qo'shildi (`GET /api/admin/kv-status`).
+- Saqlash yiqilganda xotiradagi ro'yxat buzilmaydi: buyurtma o'chirilmay qoladi, holat o'zgartirish bekor qilinadi (avval xotira va baza farq qilib qolardi).
+- KV'dan o'qish xatosida endi eski fayl ma'lumoti xotiraga yozilmaydi (admin o'zgartirgan menyu/parol yo'qolishi mumkin edi).
+- Upstash limitini tejash: har so'rov faqat kerakli kalitni o'qiydi + qisqa muddat xotirada saqlanadi (30 ta menyu so'rovi avval 90 ta KV chaqiruvi edi, endi 0-2). Sayt menyuni 2 daqiqada yangilaydi (avval 1 daqiqa).
+- Buyurtmalar ro'yxati ~700 KB dan oshsa, eng eski bajarilgan/bekor qilinganlari tashlanadi (Upstash so'rov hajmi chegarasi).

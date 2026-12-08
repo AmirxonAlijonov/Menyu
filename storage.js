@@ -112,10 +112,57 @@ function writeFileJSON(filePath, data) {
 }
 
 // ============================================
+// KV (Redis) XATOLARI
+// ============================================
+// Xatoning haqiqiy sababini (limit, token, tarmoq...) tushunarli ko'rsatish uchun.
+function describeKvError(message) {
+    const m = String(message || '');
+    if (/max daily request limit|max requests limit|request limit|limit exceeded|quota/i.test(m)) {
+        return "Upstash so'rov limiti tugagan (bepul tarifda kunlik/oylik limit bor). Ertaga qayta uriniladi yoki Upstash'da limitni oshiring.";
+    }
+    if (/NOPERM|no permission|read.?only|not allowed/i.test(m)) {
+        return "KV_REST_API_TOKEN faqat o'qish uchun (read-only) token. Vercel'da to'liq KV_REST_API_TOKEN qiymatini qo'ying.";
+    }
+    if (/WRONGPASS|unauthorized|invalid token|invalid or missing|\b401\b|\b403\b/i.test(m)) {
+        return "KV_REST_API_URL / KV_REST_API_TOKEN noto'g'ri yoki baza o'chirilgan. Vercel'da Storage'dan yangi Upstash Redis ulang.";
+    }
+    if (/max request size|payload|too large|\b413\b/i.test(m)) {
+        return "Saqlanayotgan ma'lumot juda katta (Upstash chegarasi). Eski buyurtmalarni o'chiring.";
+    }
+    if (/ENOTFOUND|EAI_AGAIN|fetch failed|ECONN|ETIMEDOUT|timeout|network|getaddrinfo/i.test(m)) {
+        return "Upstash bilan aloqa yo'q: KV_REST_API_URL noto'g'ri yoki baza o'chirilgan, yoki tarmoq muammosi.";
+    }
+    return null;
+}
+
+function kvWriteError(e) {
+    const reason = describeKvError(e && e.message);
+    const err = new Error('KV (Redis) ga saqlab bo\'lmadi: ' + (reason || (e && e.message) || 'noma\'lum xato'));
+    err.code = 'KV_WRITE_FAILED';
+    err.kvMessage = e && e.message;
+    return err;
+}
+
+// Upstash bepul tarifida bitta so'rov ~1 MB bilan cheklangan. Buyurtmalar ro'yxati shundan oshmasligi uchun
+// eng eskilarini (avval bajarilgan/bekor qilinganlarini) tashlaymiz.
+const MAX_ORDERS_BYTES = 700 * 1024;
+function trimOrders(orders) {
+    let removed = 0;
+    while (orders.length > 1 && JSON.stringify(orders).length > MAX_ORDERS_BYTES) {
+        let idx = orders.findIndex(o => o && (o.status === 'completed' || o.status === 'cancelled'));
+        if (idx === -1) idx = 0;
+        orders.splice(idx, 1);
+        removed++;
+    }
+    if (removed) console.warn(`⚠️ Buyurtmalar ro'yxati katta edi: ${removed} ta eng eski buyurtma tashlandi`);
+    return removed;
+}
+
+// ============================================
 // MENU MA'LUMOTLARI
 // ============================================
 
-async function loadMenuData() {
+async function loadMenuData(opts) {
     if (kvEnabled) {
         try {
             const data = await kv.get('menu');
@@ -130,6 +177,7 @@ async function loadMenuData() {
             console.log('✅ Menu boshlang\'ich ma\'lumotdan KV ga seed qilindi');
             return fileData;
         } catch (e) {
+            if (opts && opts.strict) throw e; // so'rov paytida eski fayl ma'lumotini ishlatmaymiz
             console.error('❌ KV dan yuklash xatosi, fayl ishlatiladi:', e.message);
         }
     }
@@ -153,7 +201,7 @@ async function saveMenuData(data) {
             console.error('❌ Menu KV ga saqlash xatosi:', e.message);
             // Xatoni yuqoriga o'tkazamiz, shunda admin "muvaffaqiyat" deb
             // adashmaydi va haqiqiy xato haqida xabardor bo'ladi.
-            throw new Error('KV ga saqlashda xatolik: ' + e.message);
+            throw kvWriteError(e);
         }
     }
 }
@@ -162,7 +210,7 @@ async function saveMenuData(data) {
 // BUYURTMALAR MA'LUMOTLARI
 // ============================================
 
-async function loadOrdersData() {
+async function loadOrdersData(opts) {
     if (kvEnabled) {
         try {
             const data = await kv.get('orders');
@@ -174,6 +222,7 @@ async function loadOrdersData() {
             await kv.set('orders', fileData);
             return fileData;
         } catch (e) {
+            if (opts && opts.strict) throw e;
             console.error('❌ Orders KV xatosi, fayl ishlatiladi:', e.message);
         }
     }
@@ -181,6 +230,7 @@ async function loadOrdersData() {
 }
 
 async function saveOrdersData(data) {
+    if (Array.isArray(data)) trimOrders(data);
     writeFileJSON(ordersDataPath, data);
 
     if (kvEnabled) {
@@ -188,7 +238,7 @@ async function saveOrdersData(data) {
             await kv.set('orders', data);
         } catch (e) {
             console.error('❌ Orders KV saqlash xatosi:', e.message);
-            throw new Error('KV ga saqlashda xatolik: ' + e.message);
+            throw kvWriteError(e);
         }
     }
 }
@@ -198,7 +248,7 @@ async function saveOrdersData(data) {
 // ============================================
 const defaultSettings = { adminPasswordHash: null, passwordChangedAt: null };
 
-async function loadSettings() {
+async function loadSettings(opts) {
     if (kvEnabled) {
         try {
             const data = await kv.get('settings');
@@ -207,6 +257,7 @@ async function loadSettings() {
             await kv.set('settings', fileData);
             return fileData;
         } catch (e) {
+            if (opts && opts.strict) throw e;
             console.error('❌ Settings KV xatosi, fayl ishlatiladi:', e.message);
         }
     }
@@ -216,14 +267,36 @@ async function loadSettings() {
 // Qaytaradi: true — saqlandi (doimiy), false — saqlab bo'lmadi (masalan Vercel'da KV yo'q)
 async function saveSettings(data) {
     if (kvEnabled) {
-        await kv.set('settings', data); // xato bo'lsa yuqoriga uzatiladi
+        try {
+            await kv.set('settings', data);
+        } catch (e) {
+            console.error('❌ Settings KV saqlash xatosi:', e.message);
+            throw kvWriteError(e);
+        }
         writeFileJSON(settingsDataPath, data);
         return true;
     }
     return writeFileJSON(settingsDataPath, data);
 }
 
+// KV ishlashini tekshirish (admin paneldagi "KV tekshirish" tugmasi uchun): yozadi, o'qiydi
+async function kvPing() {
+    if (!kvEnabled) return { enabled: false };
+    const started = Date.now();
+    try {
+        const stamp = String(Date.now());
+        await kv.set('healthcheck', stamp, { ex: 120 });
+        const back = await kv.get('healthcheck');
+        if (String(back) !== stamp) throw new Error('yozilgan qiymat qaytib o\'qilmadi');
+        return { enabled: true, ok: true, ms: Date.now() - started };
+    } catch (e) {
+        return { enabled: true, ok: false, ms: Date.now() - started, message: e.message, hint: describeKvError(e.message) };
+    }
+}
+
 module.exports = {
+    describeKvError,
+    kvPing,
     loadSettings,
     saveSettings,
     loadMenuData,

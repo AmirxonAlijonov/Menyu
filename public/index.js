@@ -1621,5 +1621,5 @@ document.addEventListener('DOMContentLoaded', () => {
 })();
 
 // Admin panelda menyu o'zgarganda (qo'shish/o'chirish/tahrirlash) sayt qayta yuklanmasdan yangilansin
-setInterval(() => { if (!document.hidden && navigator.onLine) loadMenuData(); }, 60000);
+setInterval(() => { if (!document.hidden && navigator.onLine) loadMenuData(); }, 120000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) loadMenuData(); });

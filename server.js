@@ -163,22 +163,53 @@ const initPromise = (async () => {
     }
 })();
 
-// KV (doimiy saqlash) yoqilgan bo'lsa, har so'rovda ma'lumotlar KV dan yangilanadi: Vercel'da bir
-// nechta instance bo'lishi mumkin va admin o'zgartirgan menyu/parol hammasida bir xil bo'lishi kerak.
-// KV yo'q bo'lsa, xotira ichidagi ma'lumot asosiy manba (fayldan qayta yuklash o'zgarishlarni yo'qotadi).
-app.use('/api/', async (req, res, next) => {
-    try {
-        await initPromise;
-        if (storage.kvEnabled) {
-            menuData = normalizeMenuData(await storage.loadMenuData());
-            ordersData = await storage.loadOrdersData();
-            settingsData = await storage.loadSettings();
+// KV (doimiy saqlash) yoqilgan bo'lsa, Vercel'da bir nechta instance bo'lishi mumkin va admin o'zgartirgan
+// ma'lumot hammasida bir xil bo'lishi kerak. Lekin har so'rovda uchala kalitni o'qish Upstash limitini tez
+// tugatadi (bepul tarifda cheklangan), shuning uchun:
+//   - har so'rov faqat o'ziga kerakli kalitni o'qiydi (need(...));
+//   - o'qish natijasi qisqa muddat (TTL) xotirada turadi;
+//   - yozuvchi so'rovlar (POST/PUT/DELETE) har doim yangisini o'qib, keyin o'zgartiradi;
+//   - KV o'qilmasa, joriy xotiradagi ma'lumot saqlanadi (eski fayl ma'lumoti ustiga yozilmaydi).
+const DATA_TTL_MS = { menu: 15000, orders: 5000, settings: 30000 };
+const dataFreshAt = { menu: 0, orders: 0, settings: 0 };
+
+async function refreshData(keys, force, seen) {
+    await initPromise;
+    if (!storage.kvEnabled) return;
+    for (const key of keys) {
+        if (seen && seen.has(key)) continue;
+        if (!force && Date.now() - dataFreshAt[key] < DATA_TTL_MS[key]) continue;
+        try {
+            if (key === 'menu') menuData = normalizeMenuData(await storage.loadMenuData({ strict: true }));
+            else if (key === 'orders') ordersData = await storage.loadOrdersData({ strict: true });
+            else if (key === 'settings') settingsData = await storage.loadSettings({ strict: true });
+            dataFreshAt[key] = Date.now();
+            if (seen) seen.add(key);
+        } catch (err) {
+            console.error(`❌ KV dan "${key}" o'qib bo'lmadi (xotiradagi nusxa ishlatiladi):`, err.message);
         }
-    } catch (err) {
-        console.error('❌ Ma\'lumotlarni yangilashda xato:', err.message);
     }
-    next();
-});
+}
+
+function need(...keys) {
+    return async (req, res, next) => {
+        try {
+            req._freshKeys = req._freshKeys || new Set();
+            await refreshData(keys, req.method !== 'GET', req._freshKeys);
+        } catch (err) {
+            console.error('❌ Ma\'lumotlarni yangilashda xato:', err.message);
+        }
+        next();
+    };
+}
+
+app.use('/api/', async (req, res, next) => { await initPromise; next(); });
+app.use('/api/menu', need('menu'));
+app.use('/api/order', need('menu', 'orders'));
+app.use('/api/admin/menu', need('menu'));
+app.use('/api/admin/categories', need('menu'));
+app.use('/api/admin/orders', need('orders'));
+app.use('/api/admin', need('settings'));
 
 // ============================================
 // KONFIGURATSIYA
@@ -588,6 +619,18 @@ app.get('/api/debug', requireAdmin, (req, res) => {
     });
 });
 
+// Saqlash bazasi (KV/Redis) holatini tekshirish (admin): yozib-o'qib ko'radi va sababini tushuntiradi
+app.get('/api/admin/kv-status', requireAdmin, asyncHandler(async (req, res) => {
+    const ping = await storage.kvPing();
+    res.json({
+        ...ping,
+        onVercel: !!process.env.VERCEL,
+        ordersCount: ordersData.length,
+        ordersKB: Math.round(JSON.stringify(ordersData).length / 1024),
+        menuKB: Math.round(JSON.stringify(menuData).length / 1024)
+    });
+}));
+
 // Telegram ulanishini tekshirish (admin): botga test xabar yuboradi
 app.post('/api/admin/telegram-test', requireAdmin, asyncHandler(async (req, res) => {
     if (!BOT_TOKEN || CHAT_IDS.length === 0) {
@@ -970,9 +1013,16 @@ app.put('/api/admin/orders/:id', requireAdmin, asyncHandler(async (req, res) => 
         return res.status(400).json({ error: 'Noto\'g\'ri holat' });
     }
     
-    ordersData[orderIndex].status = status || ordersData[orderIndex].status;
-    ordersData[orderIndex].updatedAt = new Date().toISOString();
-    await storage.saveOrdersData(ordersData);
+    const order = ordersData[orderIndex];
+    const before = { status: order.status, updatedAt: order.updatedAt };
+    order.status = status || order.status;
+    order.updatedAt = new Date().toISOString();
+    try {
+        await storage.saveOrdersData(ordersData);
+    } catch (e) {
+        Object.assign(order, before); // saqlanmadi — holat qaytariladi
+        throw e;
+    }
     
     res.json({ success: true, order: ordersData[orderIndex] });
 }));
@@ -985,8 +1035,11 @@ app.delete('/api/admin/orders/:id', requireAdmin, asyncHandler(async (req, res) 
         return res.status(404).json({ error: 'Buyurtma topilmadi' });
     }
 
-    const deleted = ordersData.splice(orderIndex, 1)[0];
-    await storage.saveOrdersData(ordersData);
+    // Avval nusxa ustida o'zgartirib saqlaymiz: KV yozilmasa, xotiradagi ro'yxat buzilmaydi
+    const deleted = ordersData[orderIndex];
+    const remaining = ordersData.filter((o, i) => i !== orderIndex);
+    await storage.saveOrdersData(remaining);
+    ordersData = remaining;
 
     console.log(`🗑️ Buyurtma o'chirildi: ${deleted.id}`);
     res.json({ success: true, order: deleted });
@@ -1325,6 +1378,11 @@ app.use((err, req, res, next) => {
     console.error('❌ Server xatosi:', err.message);
     if (res.headersSent) {
         return next(err);
+    }
+    if (err.code === 'KV_WRITE_FAILED') {
+        // Saqlanmagan o'zgarishlar xotirada qolib ketmasin — keyingi so'rov KV dan yangisini o'qiydi
+        Object.keys(dataFreshAt).forEach(k => { dataFreshAt[k] = 0; });
+        return res.status(503).json({ success: false, error: err.message, code: err.code });
     }
     res.status(500).json({ success: false, error: err.message || 'Server xatosi' });
 });
