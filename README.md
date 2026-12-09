@@ -31,6 +31,9 @@ Admin panelda qo'shilgan, o'zgartirilgan yoki o'chirilgan kategoriya va taomlar 
 - **Hajmli:** "Hajm variantlari" belgilanib, har qatorga `nomi | narxi` yoziladi (masalan `Yarim | 35000`). Asosiy narx — birinchi qator.
 - **Og'irlikli:** "Og'irlik bo'yicha sotiladi" belgilanadi; narx **1 kg** uchun yoziladi, minimal og'irlik gramm bilan.
 
+## menu.json ga yangi mahsulot qo'shish (dasturchi uchun)
+Vercel'da jonli menyu KV'da turadi. `data/menu.json` ga yangi kategoriya/mahsulot qo'shsangiz, ularga `"since": N` qo'ying va faylning yuqori darajasidagi `"seedVersion"` ni N ga ko'taring (oldingisidan katta). Deploydan keyin ular KV'dagi menyuga bir marta avtomatik qo'shiladi. Odatdagi o'zgarishlarni (narx, nom, o'chirish) admin paneldan qiling.
+
 ## Buyurtma qanday ishlaydi
 - Narx serverda `data/menu.json` dan hisoblanadi (mijoz o'zgartira olmaydi). Xizmat haqi 8%.
 - Telegramga yuborilmasa, buyurtma admin panelda "⚠️ botga yuborilmagan" belgisi bilan qoladi, 🔁 tugmasi bilan qayta yuboriladi.

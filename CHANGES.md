@@ -85,3 +85,19 @@
 - KV'dan o'qish xatosida endi eski fayl ma'lumoti xotiraga yozilmaydi (admin o'zgartirgan menyu/parol yo'qolishi mumkin edi).
 - Upstash limitini tejash: har so'rov faqat kerakli kalitni o'qiydi + qisqa muddat xotirada saqlanadi (30 ta menyu so'rovi avval 90 ta KV chaqiruvi edi, endi 0-2). Sayt menyuni 2 daqiqada yangilaydi (avval 1 daqiqa).
 - Buyurtmalar ro'yxati ~700 KB dan oshsa, eng eski bajarilgan/bekor qilinganlari tashlanadi (Upstash so'rov hajmi chegarasi).
+
+## Yangi taomlar va "Qo'shimcha" kategoriyasi
+- **Suyuq ovqatlar:** Halisa — 30,000 so'm (`/images/halisa.jpg`).
+- **Asosiy taomlar:** Avashnoy Jiz — 280,000 so'm / 1 kg (Jiz kabi og'irlik bo'yicha, min. 300 g), Jiz'dan keyin turadi.
+- **Yangi kategoriya "🍞 Qo'shimcha":** Katta non (6,000), Kichik non (5,000), Set (99,000) va Meva (narxi yo'q — hozircha "mavjud emas", admin panelda narx yozib yoqiladi).
+- Suratlar (`halisa`, `meva`, `non_katta`, `non_kichik`, `set`) oldingi yuklangan nusxalar bilan bir xil ekan; allaqachon kesilgan, siqilgan va kamera yozuvi olib tashlangan holda `public/images/` da turibdi. Kategoriya rasmi: `cat-extras.svg`.
+- Kategoriya rasmlari (`cat-*.svg`) dagi yozuv rangi xatosi tuzatildi.
+- **Vercel (KV):** jonli menyu KV'da turgani uchun, menu.json'ga qo'shilgan yangi mahsulotlar endi `seedVersion` / `since` mexanizmi bilan KV'dagi menyuga **bir marta** avtomatik qo'shiladi (mavjudlari o'zgarmaydi, admin o'chirgan eski mahsulotlar qaytmaydi, takrorlanmaydi).
+
+## Meva, Set, Qanotcha va suratlarni to'g'rilash
+- **Meva** — 50,000 so'm, endi saytda ko'rinadi (Qo'shimcha kategoriyasida).
+- **Set** — tavsifi: "1 ta kichik non, 1 L Coca-Cola va 3 ta halisa." (narxi 99,000 so'm).
+- **Qanotcha** — Asosiy taomlarga qo'shildi, 15,000 so'm, shashliklar yonida (`qanot_shashlik.jpg`).
+- Jonli (KV) menyudagi mavjud Meva va Set ham yangilanishi uchun `seedPatches` mexanizmi qo'shildi (bir marta, faqat ko'rsatilgan maydonlar; admin o'zgartirgan narx va o'chirgan taomlarga tegilmaydi). `seedVersion` = 3.
+- **Barcha suratlar** saytdagi karta formatiga (1.6:1) keltirildi: keng suratlar markazdan kesildi, tik/kvadrat mahsulot suratlari (shisha, banka, tik fotolar) kesilmasdan to'liq ko'rinadigan qilib xira fon ustiga joylandi. Nomlari va formatlari o'zgarmadi.
+- "Sprite" suratidagi stock-sayt yozuvi (shutterstock) kesib tashlandi; "Svejiy Salat" suratidagi ortiqcha oq maydon olib tashlandi.

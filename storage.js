@@ -294,7 +294,13 @@ async function kvPing() {
     }
 }
 
+// Deploy bilan kelgan (fayldagi) standart menyu: KV'dagi menyuga yangi mahsulotlarni qo'shish uchun
+function loadBundledMenu() {
+    return readFileJSON(menuDataPath, null);
+}
+
 module.exports = {
+    loadBundledMenu,
     describeKvError,
     kvPing,
     loadSettings,

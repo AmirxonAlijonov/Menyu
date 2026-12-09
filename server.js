@@ -141,11 +141,69 @@ let menuData = { categories: {}, items: {} };
 let ordersData = [];
 let settingsData = { adminPasswordHash: null, passwordChangedAt: null };
 
+// ---- Yangi standart mahsulotlarni (menu.json) KV'dagi menyuga qo'shish ----
+// Vercel'da jonli menyu KV'da turadi, shuning uchun menu.json'ga qo'shilgan yangi taomlar o'z-o'zidan ko'rinmaydi.
+// Yangi kategoriya/mahsulotga `since: N` belgisi qo'yiladi va menu.json'ning `seedVersion` i N ga ko'tariladi.
+// Bir marta qo'shiladi (id bo'yicha takrorlanmaydi); admin o'chirgan ESKI taomlar qaytmaydi, chunki
+// faqat `since` si KV'dagi appliedSeedVersion'dan katta bo'lganlar qo'shiladi.
+function mergeSeedMenu(live, seed) {
+    if (!live || !seed || !seed.items) return false;
+    const seedVer = Number(seed.seedVersion) || 0;
+    const liveVer = Number(live.appliedSeedVersion) || 0;
+    if (seedVer <= liveVer) return false;
+    live.categories = live.categories || {};
+    live.items = live.items || {};
+    for (const [cid, cat] of Object.entries(seed.categories || {})) {
+        if ((Number(cat.since) || 0) > liveVer && !live.categories[cid]) {
+            live.categories[cid] = cat;
+            if (!Array.isArray(live.items[cid])) live.items[cid] = [];
+        }
+    }
+    const have = new Set(Object.values(live.items).flat().map(i => i && i.id));
+    for (const [cid, list] of Object.entries(seed.items)) {
+        if (!live.categories[cid]) continue;
+        if (!Array.isArray(live.items[cid])) live.items[cid] = [];
+        for (const item of (Array.isArray(list) ? list : [])) {
+            if (item && (Number(item.since) || 0) > liveVer && !have.has(item.id)) {
+                const copy = JSON.parse(JSON.stringify(item));
+                // `after: <id>` — shu mahsulotdan keyin joylashtiriladi (yo'q bo'lsa, oxiriga)
+                const pos = copy.after ? live.items[cid].findIndex(i => i && i.id === copy.after) : -1;
+                if (pos >= 0) live.items[cid].splice(pos + 1, 0, copy); else live.items[cid].push(copy);
+                have.add(item.id);
+            }
+        }
+    }
+    // Mavjud mahsulotlarga bir martalik tuzatishlar (faqat ko'rsatilgan maydonlar yoziladi)
+    for (const patch of (Array.isArray(seed.seedPatches) ? seed.seedPatches : [])) {
+        if (!patch || !patch.id || !patch.fields || (Number(patch.since) || 0) <= liveVer) continue;
+        for (const list of Object.values(live.items)) {
+            const target = (Array.isArray(list) ? list : []).find(i => i && i.id === patch.id);
+            if (target) Object.assign(target, JSON.parse(JSON.stringify(patch.fields)));
+        }
+    }
+    live.appliedSeedVersion = seedVer;
+    return true;
+}
+
+async function applySeedUpdates() {
+    if (!storage.kvEnabled) return; // fayl rejimida menu.json o'zi jonli menyu
+    try {
+        if (mergeSeedMenu(menuData, storage.loadBundledMenu())) {
+            normalizeMenuData(menuData);
+            await storage.saveMenuData(menuData);
+            console.log(`✅ Menyuga yangi standart mahsulotlar qo'shildi (seedVersion ${menuData.appliedSeedVersion})`);
+        }
+    } catch (e) {
+        console.error('⚠️ Yangi mahsulotlarni qo\'shib bo\'lmadi (keyingi so\'rovda qayta uriniladi):', e.message);
+    }
+}
+
 // Ma'lumotlarni startda yuklash. Har bir API so'rovi shu va'daning tugashini kutadi,
 // shuning uchun server endi ishga tushayotgan paytda kelgan so'rov bo'sh menyu ko'rmaydi.
 const initPromise = (async () => {
     try {
         menuData = normalizeMenuData(await storage.loadMenuData());
+        await applySeedUpdates();
         console.log('✅ Menu data loaded');
     } catch (e) {
         console.error('❌ Menu load xatosi:', e.message);
@@ -180,7 +238,10 @@ async function refreshData(keys, force, seen) {
         if (seen && seen.has(key)) continue;
         if (!force && Date.now() - dataFreshAt[key] < DATA_TTL_MS[key]) continue;
         try {
-            if (key === 'menu') menuData = normalizeMenuData(await storage.loadMenuData({ strict: true }));
+            if (key === 'menu') {
+                menuData = normalizeMenuData(await storage.loadMenuData({ strict: true }));
+                await applySeedUpdates();
+            }
             else if (key === 'orders') ordersData = await storage.loadOrdersData({ strict: true });
             else if (key === 'settings') settingsData = await storage.loadSettings({ strict: true });
             dataFreshAt[key] = Date.now();

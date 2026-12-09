@@ -138,6 +138,18 @@
         "hasWeight": false,
         "available": true,
         "imageSource": "https://www.gazeta.uz/media/img/2021/10/zlqzJT16355047115889_l.jpg"
+      },
+      {
+        "id": "main1_halisa",
+        "title": "Halisa",
+        "description": "An'anaviy, to'yimli va issiq taom.",
+        "price": "30,000 so'm",
+        "priceValue": 30000,
+        "image": "/images/halisa.jpg",
+        "hasSizes": false,
+        "hasWeight": false,
+        "available": true,
+        "since": 2
       }
     ],
     "mains2": [
@@ -155,6 +167,22 @@
         "minWeight": 300,
         "available": true,
         "imageSource": "https://adrastravel.com/wp-content/uploads/2023/04/jiz.jpg"
+      },
+      {
+        "id": "main2_avashnoy_jiz",
+        "title": "Avashnoy Jiz",
+        "description": "Maxsus usulda tayyorlangan mazali jiz.",
+        "price": "280,000 so'm",
+        "priceValue": 280000,
+        "image": "/images/main2_1.jpg",
+        "hasSizes": false,
+        "hasWeight": true,
+        "baseWeight": 1000,
+        "pricePerGram": 280,
+        "minWeight": 300,
+        "available": true,
+        "since": 2,
+        "after": "main2_1"
       },
       {
         "id": "main2_2",
@@ -293,6 +321,19 @@
         "hasWeight": false,
         "available": true,
         "imageSource": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTV9z348_d950o5KDWK2SDrm65q8TUxne0WYSaNoZVZOU1qVGW2kt6ThX_S&s=10"
+      },
+      {
+        "id": "main2_qanotcha",
+        "title": "Qanotcha",
+        "description": "Shashlikda pishirilgan tovuq qanotlari.",
+        "price": "15,000 so'm",
+        "priceValue": 15000,
+        "image": "/images/qanot_shashlik.jpg",
+        "hasSizes": false,
+        "hasWeight": false,
+        "available": true,
+        "since": 3,
+        "after": "main2_10"
       },
       {
         "id": "main2_11",
@@ -595,6 +636,56 @@
         "minWeight": 300,
         "available": true
       }
+    ],
+    "extras": [
+      {
+        "id": "extras_non_katta",
+        "title": "Katta non",
+        "description": "Tandirda pishirilgan issiq non.",
+        "price": "6,000 so'm",
+        "priceValue": 6000,
+        "image": "/images/non_katta.jpg",
+        "hasSizes": false,
+        "hasWeight": false,
+        "available": true,
+        "since": 2
+      },
+      {
+        "id": "extras_non_kichik",
+        "title": "Kichik non",
+        "description": "Tandirda pishirilgan issiq non.",
+        "price": "5,000 so'm",
+        "priceValue": 5000,
+        "image": "/images/non_kichik.jpg",
+        "hasSizes": false,
+        "hasWeight": false,
+        "available": true,
+        "since": 2
+      },
+      {
+        "id": "extras_meva",
+        "title": "Meva",
+        "description": "Olma, banan va mandarin assortisi.",
+        "price": "50,000 so'm",
+        "priceValue": 50000,
+        "image": "/images/meva.jpg",
+        "hasSizes": false,
+        "hasWeight": false,
+        "available": true,
+        "since": 2
+      },
+      {
+        "id": "extras_set",
+        "title": "Set",
+        "description": "1 ta kichik non, 1 L Coca-Cola va 3 ta halisa.",
+        "price": "99,000 so'm",
+        "priceValue": 99000,
+        "image": "/images/set.jpg",
+        "hasSizes": false,
+        "hasWeight": false,
+        "available": true,
+        "since": 2
+      }
     ]
   },
   "categories": {
@@ -613,6 +704,30 @@
     "drinks": {
       "name": "🥤 Ichimliklar",
       "icon": "🥤"
+    },
+    "extras": {
+      "name": "🍞 Qo'shimcha",
+      "icon": "🍞",
+      "since": 2
     }
-  }
+  },
+  "seedVersion": 3,
+  "seedPatches": [
+    {
+      "id": "extras_meva",
+      "since": 3,
+      "fields": {
+        "price": "50,000 so'm",
+        "priceValue": 50000,
+        "available": true
+      }
+    },
+    {
+      "id": "extras_set",
+      "since": 3,
+      "fields": {
+        "description": "1 ta kichik non, 1 L Coca-Cola va 3 ta halisa."
+      }
+    }
+  ]
 }
