@@ -276,10 +276,12 @@ app.use('/api/admin', need('settings'));
 // KONFIGURATSIYA
 // ============================================
 
-const BOT_TOKEN = (process.env.BOT_TOKEN || '').trim();
-const CHAT_ID = (process.env.CHAT_ID || '').trim();
+// Vercel'da qiymat qo'shtirnoq yoki ortiqcha bo'sh joy/yangi qator bilan kiritilgan bo'lsa ham to'g'ri o'qiladi
+const cleanEnv = v => String(v || '').trim().replace(/^["'`]+|["'`]+$/g, '').trim();
+const BOT_TOKEN = cleanEnv(process.env.BOT_TOKEN);
+const CHAT_ID = cleanEnv(process.env.CHAT_ID);
 // CHAT_ID da bir nechta chat bo'lishi mumkin (vergul bilan): shaxsiy chat + ofitsiantlar guruhi
-const CHAT_IDS = CHAT_ID.split(',').map(x => x.trim()).filter(Boolean);
+const CHAT_IDS = CHAT_ID.split(/[,;\s]+/).map(x => x.trim()).filter(Boolean);
 const ALLOWED_USERS = process.env.ALLOWED_USERS ? process.env.ALLOWED_USERS.split(',').map(x => x.trim()).filter(Boolean) : [];
 const WEBHOOK_SECRET = process.env.WEBHOOK_SECRET || '';
 
@@ -622,7 +624,7 @@ app.post('/api/order', async (req, res) => {
         // ASOSIY MAQSAD: avval Telegramga yuboramiz.
         const tg = await sendToTelegram(buildOrderMessage(order));
         order.telegramSent = tg.ok;
-        order.telegramError = tg.ok ? null : tg.error;
+        order.telegramError = tg.ok ? null : ((tg.hint ? tg.hint + ' | ' : '') + tg.error);
         order.updatedAt = new Date().toISOString();
 
         // Saqlash xatosi (masalan KV) Telegramga yuborilgan buyurtmani "xato" qilib ko'rsatmasligi kerak
@@ -695,10 +697,46 @@ app.get('/api/admin/kv-status', requireAdmin, asyncHandler(async (req, res) => {
 // Telegram ulanishini tekshirish (admin): botga test xabar yuboradi
 app.post('/api/admin/telegram-test', requireAdmin, asyncHandler(async (req, res) => {
     if (!BOT_TOKEN || CHAT_IDS.length === 0) {
-        return res.status(503).json({ success: false, error: 'BOT_TOKEN yoki CHAT_ID o\'rnatilmagan' });
+        return res.status(503).json({ success: false, error: 'BOT_TOKEN yoki CHAT_ID o\'rnatilmagan', hint: 'Vercel → Environment Variables ga BOT_TOKEN va CHAT_ID ni qo\'shing, so\'ng Redeploy qiling.' });
     }
     const tg = await sendToTelegram(`✅ <b>Test xabar</b>\nMenyu sayti Telegram botga ulangan.\n⏰ ${formatTashkentTime()}`);
-    res.status(tg.ok ? 200 : 502).json({ success: tg.ok, error: tg.ok ? undefined : tg.error });
+    res.status(tg.ok ? 200 : 502).json({ success: tg.ok, error: tg.ok ? undefined : tg.error, hint: tg.ok ? undefined : tg.hint });
+}));
+
+// Telegram sozlamalarini server (Vercel) tomonidan tekshirish: token, bot, har bir chat. Token ko'rsatilmaydi.
+app.get('/api/admin/telegram-status', requireAdmin, asyncHandler(async (req, res) => {
+    const out = {
+        node: process.version,
+        region: process.env.VERCEL_REGION || null,
+        onVercel: !!process.env.VERCEL,
+        tokenSet: !!BOT_TOKEN,
+        tokenFormatOk: /^\d{6,12}:[\w-]{30,}$/.test(BOT_TOKEN),
+        chatsConfigured: CHAT_IDS.length,
+        bot: null,
+        chats: []
+    };
+    const call = (method, params) => axios.get(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, { params, timeout: 5000 });
+    if (BOT_TOKEN) {
+        try {
+            const r = await call('getMe');
+            out.bot = { ok: true, username: r.data.result.username, name: r.data.result.first_name };
+        } catch (e) {
+            const i = telegramErrorInfo(e);
+            out.bot = { ok: false, error: i.text, hint: i.hint };
+        }
+    }
+    if (out.bot && out.bot.ok) {
+        out.chats = await Promise.all(CHAT_IDS.map(async (id) => {
+            try {
+                const r = await call('getChat', { chat_id: id });
+                return { id, ok: true, name: r.data.result.first_name || r.data.result.title || '' };
+            } catch (e) {
+                const i = telegramErrorInfo(e);
+                return { id, ok: false, error: i.text, hint: i.hint };
+            }
+        }));
+    }
+    res.json(out);
 }));
 
 // ============================================
@@ -1057,7 +1095,7 @@ app.post('/api/admin/orders/:id/resend', requireAdmin, asyncHandler(async (req, 
     if (!order.shortId) order.shortId = String(order.id).slice(-4).toUpperCase();
     const tg = await sendToTelegram(buildOrderMessage(order));
     order.telegramSent = tg.ok;
-    order.telegramError = tg.ok ? null : tg.error;
+    order.telegramError = tg.ok ? null : ((tg.hint ? tg.hint + ' | ' : '') + tg.error);
     order.updatedAt = new Date().toISOString();
     try { await storage.saveOrdersData(ordersData); } catch (e) { console.error('Saqlash xatosi:', e.message); }
     res.status(tg.ok ? 200 : 502).json({ success: tg.ok, error: tg.ok ? undefined : tg.error });
@@ -1339,68 +1377,88 @@ function formatPrice(amount) {
 // Vercel funksiyasi ~10 soniya bilan cheklangan, shuning uchun u yerda qisqa kutamiz.
 // O'z kompyuteringizda (sekin yoki beqaror tarmoq) esa uzoqroq kutib, ko'proq urinamiz.
 const ON_VERCEL = !!process.env.VERCEL;
-const TELEGRAM_TIMEOUT_MS = ON_VERCEL ? 4500 : 15000;
+const TELEGRAM_TIMEOUT_MS = Number(process.env.TELEGRAM_TIMEOUT_MS) || (ON_VERCEL ? 6000 : 15000);
 const TELEGRAM_ATTEMPTS = ON_VERCEL ? 2 : 3;
+// Vercel funksiyasi ~10 soniya bilan cheklangan: barcha urinishlar shu muddatga sig'ishi kerak
+const TELEGRAM_TOTAL_MS = ON_VERCEL ? 9000 : 45000;
 
-async function postToTelegram(chatId, text, parseMode) {
+// Telegram xatosini admin tushunadigan sababga aylantirish
+function describeTelegramError(status, desc, code) {
+    const d = String(desc || '');
+    if (status === 401 || /unauthorized/i.test(d)) return "BOT_TOKEN noto'g'ri. Vercel → Environment Variables → BOT_TOKEN ni BotFather'dagi tokenga almashtirib, Redeploy qiling.";
+    if (status === 404) return "BOT_TOKEN noto'g'ri yozilgan (Telegram bunday bot topmadi). Tokenni qayta nusxalang.";
+    if (/chat not found/i.test(d)) return "CHAT_ID noto'g'ri yoki bot bu chatda yo'q. Telegramda botga /start yozing va to'g'ri chat ID ni qo'ying.";
+    if (/bot was blocked|can't initiate|user is deactivated|forbidden/i.test(d) || status === 403) return "Bot bu chatga yoza olmaydi: botni bloklamagan bo'ling va unga /start yozing (guruh bo'lsa, botni guruhga qo'shing).";
+    if (status === 429) return "Telegram so'rovlar limiti: biroz kutib qayta urinib ko'ring.";
+    if (/ECONNRESET|ETIMEDOUT|ECONNABORTED|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|timeout|socket hang up|network/i.test(code + ' ' + d)) return "Server Telegram'ga ulana olmadi (tarmoq/timeout). Biroz kutib qayta urinib ko'ring; takrorlansa, Vercel region yoki Node versiyasini tekshiring.";
+    return null;
+}
+
+function telegramErrorInfo(error) {
+    const status = error.response && error.response.status;
+    const desc = (error.response && error.response.data && error.response.data.description) || error.message;
+    return { status, desc, text: `${status || error.code || 'ERR'}: ${desc}`, hint: describeTelegramError(status, desc, error.code || '') };
+}
+
+async function postToTelegram(chatId, text, parseMode, timeoutMs = TELEGRAM_TIMEOUT_MS) {
     const payload = { chat_id: chatId, text, disable_web_page_preview: true };
     if (parseMode) payload.parse_mode = parseMode;
-    return axios.post(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, payload, { timeout: TELEGRAM_TIMEOUT_MS });
+    return axios.post(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, payload, { timeout: timeoutMs });
 }
 
 // Telegramga xabar yuborish.
 // - message: HTML formatida (maxsus belgilar escapeHtml bilan qochirilgan bo'lishi kerak)
-// - chatId berilmasa: CHAT_ID dagi barcha chatlarga yuboriladi
-// - tarmoq xatosi (ECONNRESET, timeout, 5xx, 429) bo'lsa 1 marta qayta uriniladi
+// - chatId berilmasa: CHAT_ID dagi barcha chatlarga PARALLEL yuboriladi
+// - tarmoq xatosi (ECONNRESET, timeout, 5xx, 429) bo'lsa qayta uriniladi (umumiy muddat doirasida)
 // - HTML tahlil xatosi bo'lsa oddiy matn sifatida qayta yuboriladi (buyurtma yo'qolmaydi)
-// Qaytaradi: { ok, error }  (kamida bitta chatga yetib borsa ok=true)
+// Qaytaradi: { ok, error, hint }  (kamida bitta chatga yetib borsa ok=true)
 async function sendToTelegram(message, chatId = null) {
     if (!BOT_TOKEN) {
         console.error('❌ BOT_TOKEN yo\'q!');
-        return { ok: false, error: 'BOT_TOKEN o\'rnatilmagan' };
+        return { ok: false, error: 'BOT_TOKEN o\'rnatilmagan', hint: 'Vercel → Environment Variables ga BOT_TOKEN qo\'shing va Redeploy qiling.' };
     }
     const targets = chatId ? [chatId] : CHAT_IDS;
     if (targets.length === 0) {
         console.error('❌ CHAT_ID yo\'q!');
-        return { ok: false, error: 'CHAT_ID o\'rnatilmagan' };
+        return { ok: false, error: 'CHAT_ID o\'rnatilmagan', hint: 'Vercel → Environment Variables ga CHAT_ID qo\'shing va Redeploy qiling.' };
     }
 
     const plain = String(message).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-    let delivered = 0;
-    let lastError = '';
+    const deadline = Date.now() + TELEGRAM_TOTAL_MS;
+    const leftMs = () => Math.max(1500, Math.min(TELEGRAM_TIMEOUT_MS, deadline - Date.now() - 200));
 
-    for (const target of targets) {
-        let sent = false;
-        for (let attempt = 1; attempt <= TELEGRAM_ATTEMPTS && !sent; attempt++) {
+    const sendOne = async (target) => {
+        let last = null;
+        for (let attempt = 1; attempt <= TELEGRAM_ATTEMPTS; attempt++) {
             try {
-                await postToTelegram(target, message, 'HTML');
-                sent = true;
+                await postToTelegram(target, message, 'HTML', leftMs());
+                return { ok: true };
             } catch (error) {
-                const status = error.response && error.response.status;
-                const desc = (error.response && error.response.data && error.response.data.description) || error.message;
-                lastError = `${status || error.code || 'ERR'}: ${desc}`;
-
-                if (status === 400 && /parse entities/i.test(desc)) {
+                last = telegramErrorInfo(error);
+                if (last.status === 400 && /parse entities/i.test(last.desc)) {
                     // Formatlash xatosi — oddiy matn sifatida yuboramiz
                     try {
-                        await postToTelegram(target, plain, null);
-                        sent = true;
+                        await postToTelegram(target, plain, null, leftMs());
+                        return { ok: true };
                     } catch (e2) {
-                        lastError = `${(e2.response && e2.response.status) || e2.code || 'ERR'}: ${(e2.response && e2.response.data && e2.response.data.description) || e2.message}`;
+                        return { ok: false, info: telegramErrorInfo(e2) };
                     }
-                    break;
                 }
-                const retryable = !status || status >= 500 || status === 429;
-                console.error(`❌ Telegram xato (chat ${target}, urinish ${attempt}): ${lastError}`);
+                console.error(`❌ Telegram xato (chat ${target}, urinish ${attempt}): ${last.text}`);
+                const retryable = !last.status || last.status >= 500 || last.status === 429;
                 if (!retryable) break; // 401/403/400(chat not found) — qayta urinish foydasiz
-                if (attempt < TELEGRAM_ATTEMPTS) await new Promise(r => setTimeout(r, 700));
+                if (attempt >= TELEGRAM_ATTEMPTS || deadline - Date.now() < 2500) break;
+                await new Promise(r => setTimeout(r, 500));
             }
         }
-        if (sent) delivered++;
-    }
+        return { ok: false, info: last };
+    };
 
-    if (delivered > 0) return { ok: true };
-    return { ok: false, error: lastError || 'Noma\'lum xato' };
+    const results = await Promise.all(targets.map(sendOne));
+    if (results.some(r => r.ok)) return { ok: true };
+    const failed = results.find(r => r.info) || {};
+    const info = failed.info || { text: 'Noma\'lum xato', hint: null };
+    return { ok: false, error: info.text, hint: info.hint };
 }
 
 // Foydalanuvchi ruxsatini tekshirish

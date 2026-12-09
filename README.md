@@ -52,3 +52,10 @@ Vercel'da fayllar vaqtinchalik. Menyu/buyurtmalar saqlanishi uchun Upstash Redis
 
 ## Tuzilma
 `server.js` (API + bot) · `storage.js` (fayl/Redis) · `data/menu.json` · `public/` (sayt, admin, suratlar, service worker) · `scripts/`
+
+## Buyurtma Telegramga bormasa (Vercel)
+Admin panel → Sozlamalar → **🤖 Telegram bot → "Ulanishni tekshirish"**. U Vercel serverining o'zidan turib tekshiradi:
+- `BOT_TOKEN` yo'q / noto'g'ri → Vercel → Settings → Environment Variables, to'g'ri qiymatni yozing.
+- `CHAT_ID` noto'g'ri / "chat not found" → botga Telegramda `/start` yozing, `getUpdates` dan olingan ID ni qo'ying.
+- O'zgaruvchi o'zgartirilgach, **Deployments → Redeploy** qilish shart (aks holda eski qiymat ishlaydi).
+- "✉️ Test xabar yuborish" tugmasi botga haqiqiy xabar yuboradi.

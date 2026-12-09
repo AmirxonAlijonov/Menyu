@@ -20,7 +20,7 @@
   "license": "ISC",
   "private": true,
   "engines": {
-    "node": ">=18.0.0"
+    "node": "24.x"
   },
   "dependencies": {
     "@upstash/redis": "^1.34.0",

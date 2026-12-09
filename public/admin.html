@@ -782,6 +782,15 @@
                 </div>
 
                 <div class="card" style="margin-top: 20px;">
+                    <h2 style="margin-bottom: 8px;">🤖 Telegram bot</h2>
+                    <div id="tgStatus" style="color: var(--text-secondary); margin-bottom: 14px; line-height: 1.6;">Buyurtmalar botga yuborilmasa, shu yerdan sababini tekshiring (server tomonidan, ya'ni Vercel'dan turib tekshiriladi).</div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-secondary" onclick="checkTelegramStatus()">🔍 Ulanishni tekshirish</button>
+                        <button type="button" class="btn btn-secondary" onclick="sendTelegramTest()">✉️ Test xabar yuborish</button>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-top: 20px;">
                     <h2 style="margin-bottom: 8px;">🗄️ Saqlash bazasi (KV / Redis)</h2>
                     <p id="kvStatus" style="color: var(--text-secondary); margin-bottom: 14px;">Menyu, buyurtmalar va parol Vercel'da shu bazada saqlanadi. Xatolik chiqsa, tekshirib ko'ring.</p>
                     <button type="button" class="btn btn-secondary" onclick="checkKvStatus()">🔌 KV ni tekshirish</button>

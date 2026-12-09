@@ -61,7 +61,7 @@ function orderPriceText(o) {
     return (o.items || []).map(i => i.price).filter(Boolean).join(', ') || 'N/A';
 }
 function orderTgBadge(o) {
-    if (o.telegramSent === false) return '<br><small style="color:#e74c3c">⚠️ botga yuborilmagan</small>';
+    if (o.telegramSent === false) return `<br><small style="color:#e74c3c" title="${esc(o.telegramError || '')}">⚠️ botga yuborilmagan</small>`;
     return '';
 }
 
@@ -89,7 +89,7 @@ async function apiRequest(endpoint, options = {}) {
         const data = await response.json();
         
         if (!response.ok) {
-            throw new Error(data.error || `HTTP ${response.status}`);
+            throw new Error((data.error || `HTTP ${response.status}`) + (data.hint ? ' — ' + data.hint : ''));
         }
         
         return data;
@@ -126,6 +126,36 @@ async function login(password) {
 // ============================================
 // PAROLNI BOSHQARISH
 // ============================================
+async function checkTelegramStatus() {
+    const el = document.getElementById('tgStatus');
+    el.style.color = 'var(--text-secondary)';
+    el.textContent = '⏳ Tekshirilmoqda...';
+    try {
+        const d = await apiRequest('/api/admin/telegram-status');
+        const lines = [];
+        const ok = t => `<span style="color:#27ae60">✅ ${esc(t)}</span>`;
+        const bad = (t, hint) => `<span style="color:#e74c3c">❌ ${esc(t)}</span>${hint ? '<br>&nbsp;&nbsp;&nbsp;↳ ' + esc(hint) : ''}`;
+        lines.push(`<small>Server: Node ${esc(d.node)}${d.region ? ', region ' + esc(d.region) : ''}${d.onVercel ? ' (Vercel)' : ' (lokal)'}</small>`);
+        lines.push(d.tokenSet ? (d.tokenFormatOk ? ok('BOT_TOKEN kiritilgan, formati to\'g\'ri') : bad('BOT_TOKEN formati noto\'g\'ri', "Token 123456789:AAH... ko'rinishida bo'lishi kerak; qo'shtirnoq yoki bo'sh joy bo'lmasin.")) : bad('BOT_TOKEN kiritilmagan', 'Vercel → Environment Variables → BOT_TOKEN, keyin Redeploy.'));
+        lines.push(d.chatsConfigured > 0 ? ok(`CHAT_ID kiritilgan (${d.chatsConfigured} ta chat)`) : bad('CHAT_ID kiritilmagan', 'Vercel → Environment Variables → CHAT_ID, keyin Redeploy.'));
+        if (d.bot) lines.push(d.bot.ok ? ok(`Bot topildi: @${d.bot.username}`) : bad('Botga ulanib bo\'lmadi: ' + d.bot.error, d.bot.hint));
+        (d.chats || []).forEach(c => lines.push(c.ok ? ok(`Chat ${c.id} topildi${c.name ? ' (' + c.name + ')' : ''}`) : bad(`Chat ${c.id}: ${c.error}`, c.hint)));
+        el.innerHTML = lines.join('<br>');
+    } catch (e) {
+        el.style.color = '#e74c3c';
+        el.textContent = 'Tekshirib bo\'lmadi: ' + e.message;
+    }
+}
+
+async function sendTelegramTest() {
+    try {
+        await apiRequest('/api/admin/telegram-test', { method: 'POST' });
+        showToast('✅ Test xabar yuborildi — Telegramni tekshiring!');
+    } catch (e) {
+        showToast('❌ ' + e.message, 'error');
+    }
+}
+
 async function checkKvStatus() {
     const el = document.getElementById('kvStatus');
     el.style.color = 'var(--text-secondary)';
