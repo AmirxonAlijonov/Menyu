@@ -671,7 +671,8 @@ app.post('/api/order', async (req, res) => {
             error: 'Buyurtma botga yuborilmadi. Iltimos, qayta urinib ko\'ring yoki ofitsiantga ayting.',
             orderId: order.id,
             retryable: true,
-            code: tg.code || 'TG_NET'
+            code: tg.code || 'TG_NET',
+            detail: String(tg.error || '').slice(0, 200)
         });
     } catch (error) {
         console.error('❌ /api/order xatosi:', error);
@@ -1428,7 +1429,7 @@ function telegramErrorInfo(error) {
 }
 
 async function postToTelegram(chatId, text, parseMode, timeoutMs = TELEGRAM_TIMEOUT_MS) {
-    const payload = { chat_id: chatId, text, disable_web_page_preview: true };
+    const payload = { chat_id: chatId, text };
     if (parseMode) payload.parse_mode = parseMode;
     return axios.post(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, payload, { timeout: timeoutMs });
 }
