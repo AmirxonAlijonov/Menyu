@@ -101,3 +101,17 @@
 - Jonli (KV) menyudagi mavjud Meva va Set ham yangilanishi uchun `seedPatches` mexanizmi qo'shildi (bir marta, faqat ko'rsatilgan maydonlar; admin o'zgartirgan narx va o'chirgan taomlarga tegilmaydi). `seedVersion` = 3.
 - **Barcha suratlar** saytdagi karta formatiga (1.6:1) keltirildi: keng suratlar markazdan kesildi, tik/kvadrat mahsulot suratlari (shisha, banka, tik fotolar) kesilmasdan to'liq ko'rinadigan qilib xira fon ustiga joylandi. Nomlari va formatlari o'zgarmadi.
 - "Sprite" suratidagi stock-sayt yozuvi (shutterstock) kesib tashlandi; "Svejiy Salat" suratidagi ortiqcha oq maydon olib tashlandi.
+
+## Telegram diagnostikasi va Node versiyasi
+- **Node versiyasi:** `package.json` da `engines.node` `>=18.0.0` edi, shuning uchun Vercel eng yangi Node 26.x ni tanlardi (dashboarddagi 24.x ustidan "override"). Endi `24.x` (LTS) ga mahkamlandi; kod Node 22, 24 va 26 da sinovdan o'tdi.
+- **Admin panel → Sozlamalar → 🤖 Telegram bot:** "Ulanishni tekshirish" (server tomonidan: token formati, bot nomi, har bir chat) va "Test xabar yuborish" tugmalari. Xatolik sababi tushunarli yoziladi (token xato / CHAT_ID xato / botga /start yozilmagan / tarmoq).
+- Botga yuborilmagan buyurtmada "⚠️" belgisiga sichqoncha olib borilsa, sababi ko'rinadi; buyurtmaga sabab ham saqlanadi.
+- Yuborish: bir nechta chatga parallel; Vercel'da umumiy ~9 soniya muddatga sig'adigan urinishlar (6 s timeout); `TELEGRAM_TIMEOUT_MS` env bilan o'zgartirish mumkin.
+- `BOT_TOKEN` / `CHAT_ID` Vercel'da qo'shtirnoq, bo'sh joy yoki yangi qator bilan kiritilgan bo'lsa ham to'g'ri o'qiladi; `CHAT_ID` da bir nechta chat (vergul/bo'sh joy bilan) mumkin.
+
+## Buyurtma KV ga bog'liq bo'lmay qoldi (saytdan buyurtma "botga yuborilmadi" xatosi)
+- **Sabab:** buyurtma yo'lida Telegramdan oldin KV'dan o'qish, keyin KV'ga yozishni kutish bor edi. KV sekin/ulanmagan bo'lsa (Upstash klienti standart holatda 5 marta qayta uriniladi), so'rov Vercel'ning ~10 soniya chegarasiga urilib, xato bilan tugardi — Telegram esa o'sha paytda yaxshi ishlayotgan bo'lardi.
+- Har bir KV chaqiruvi 4 soniya bilan cheklandi, qayta urinishlar kamaytirildi.
+- Buyurtma yo'lida KV o'qish 2 soniyadan oshmaydi; KV javob bermasa, 15 soniya davomida unga umuman murojaat qilinmaydi (xotiradagi menyu bilan ishlanadi) — keyingi buyurtmalar kechikmaydi.
+- Telegram'ga yuborishga qolgan vaqt hisoblanadi (so'rov boshidan ~9.3 s ichida), KV'ga yozish 2.5 soniya bilan cheklangan va javobni kutdirmaydi.
+- Xato bo'lsa, saytdagi xabarda qisqa kod ko'rinadi: `[TG_401]` (token xato), `[TG_400]` (chat topilmadi), `[TG_NET]` (tarmoq), `[SRV]` (server xatosi).

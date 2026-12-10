@@ -956,7 +956,7 @@ async function postOrder(orderData) {
     const emptyGateway = response.status === 502 && !data;
     return {
         ok: false, status: response.status, network: emptyGateway,
-        error: (data && data.error) || ('Server xatosi (' + response.status + ')'), data
+        error: ((data && data.error) || ('Server xatosi (' + response.status + ')')) + (data && data.code ? ' [' + data.code + ']' : ''), data
     };
 }
 

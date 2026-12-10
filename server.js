@@ -228,45 +228,65 @@ const initPromise = (async () => {
 //   - o'qish natijasi qisqa muddat (TTL) xotirada turadi;
 //   - yozuvchi so'rovlar (POST/PUT/DELETE) har doim yangisini o'qib, keyin o'zgartiradi;
 //   - KV o'qilmasa, joriy xotiradagi ma'lumot saqlanadi (eski fayl ma'lumoti ustiga yozilmaydi).
+// KV javob bermasa, bir necha soniya uni qayta-qayta kutmaymiz (xotiradagi ma'lumot bilan ishlaymiz)
+let kvDownUntil = 0;
+const KV_COOLDOWN_MS = 15000;
+const markKvDown = () => { kvDownUntil = Date.now() + KV_COOLDOWN_MS; };
+const kvIsDown = () => Date.now() < kvDownUntil;
+
+function withTimeout(promise, ms, label) {
+    let timer;
+    return Promise.race([
+        promise,
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${label} timeout (${ms}ms)`)), ms); })
+    ]).finally(() => clearTimeout(timer));
+}
+
 const DATA_TTL_MS = { menu: 15000, orders: 5000, settings: 30000 };
 const dataFreshAt = { menu: 0, orders: 0, settings: 0 };
 
-async function refreshData(keys, force, seen) {
+async function refreshData(keys, force, seen, timeoutMs = 5000) {
     await initPromise;
     if (!storage.kvEnabled) return;
     for (const key of keys) {
         if (seen && seen.has(key)) continue;
         if (!force && Date.now() - dataFreshAt[key] < DATA_TTL_MS[key]) continue;
+        if (kvIsDown()) continue; // KV yaqinda javob bermadi — xotiradagi nusxa ishlatiladi
         try {
             if (key === 'menu') {
-                menuData = normalizeMenuData(await storage.loadMenuData({ strict: true }));
+                menuData = normalizeMenuData(await withTimeout(storage.loadMenuData({ strict: true }), timeoutMs, 'KV'));
                 await applySeedUpdates();
+            } else if (key === 'orders') {
+                ordersData = await withTimeout(storage.loadOrdersData({ strict: true }), timeoutMs, 'KV');
+            } else if (key === 'settings') {
+                settingsData = await withTimeout(storage.loadSettings({ strict: true }), timeoutMs, 'KV');
             }
-            else if (key === 'orders') ordersData = await storage.loadOrdersData({ strict: true });
-            else if (key === 'settings') settingsData = await storage.loadSettings({ strict: true });
             dataFreshAt[key] = Date.now();
             if (seen) seen.add(key);
         } catch (err) {
+            markKvDown();
             console.error(`❌ KV dan "${key}" o'qib bo'lmadi (xotiradagi nusxa ishlatiladi):`, err.message);
         }
     }
 }
 
-function need(...keys) {
+// timeoutMs: bitta KV o'qishi uchun ruxsat etilgan vaqt (buyurtma yo'lida qisqa — KV buyurtmani to'xtatmasligi kerak)
+function needWithin(timeoutMs, ...keys) {
     return async (req, res, next) => {
         try {
             req._freshKeys = req._freshKeys || new Set();
-            await refreshData(keys, req.method !== 'GET', req._freshKeys);
+            await refreshData(keys, req.method !== 'GET', req._freshKeys, timeoutMs);
         } catch (err) {
             console.error('❌ Ma\'lumotlarni yangilashda xato:', err.message);
         }
         next();
     };
 }
+const need = (...keys) => needWithin(5000, ...keys);
 
-app.use('/api/', async (req, res, next) => { await initPromise; next(); });
+app.use('/api/', async (req, res, next) => { req._t0 = Date.now(); await initPromise; next(); });
 app.use('/api/menu', need('menu'));
-app.use('/api/order', need('menu', 'orders'));
+app.use('/api/order', needWithin(2000, 'menu', 'orders'));
 app.use('/api/admin/menu', need('menu'));
 app.use('/api/admin/categories', need('menu'));
 app.use('/api/admin/orders', need('orders'));
@@ -622,16 +642,22 @@ app.post('/api/order', async (req, res) => {
         }
 
         // ASOSIY MAQSAD: avval Telegramga yuboramiz.
-        const tg = await sendToTelegram(buildOrderMessage(order));
+        // Vercel funksiyasi ~10 soniya: Telegram'ga qolgan vaqt hisobi (KV o'qishi ancha vaqt olgan bo'lsa ham sig'sin)
+        const budgetMs = process.env.VERCEL ? Math.max(3000, 9300 - (Date.now() - (req._t0 || Date.now()))) : undefined;
+        const tg = await sendToTelegram(buildOrderMessage(order), null, { budgetMs });
         order.telegramSent = tg.ok;
         order.telegramError = tg.ok ? null : ((tg.hint ? tg.hint + ' | ' : '') + tg.error);
         order.updatedAt = new Date().toISOString();
 
         // Saqlash xatosi (masalan KV) Telegramga yuborilgan buyurtmani "xato" qilib ko'rsatmasligi kerak
-        try {
-            await storage.saveOrdersData(ordersData);
-        } catch (saveErr) {
-            console.error('⚠️ Buyurtmani saqlashda xato (Telegram natijasiga ta\'sir qilmaydi):', saveErr.message);
+        // KV osilib qolsa ham javob kechikmasligi uchun saqlash vaqt bilan cheklanadi
+        if (!storage.kvEnabled || !kvIsDown()) {
+            try {
+                await withTimeout(storage.saveOrdersData(ordersData), 2500, 'KV saqlash');
+            } catch (saveErr) {
+                if (storage.kvEnabled) markKvDown();
+                console.error('⚠️ Buyurtmani saqlashda xato (Telegram natijasiga ta\'sir qilmaydi):', saveErr.message);
+            }
         }
 
         if (tg.ok) {
@@ -644,11 +670,12 @@ app.post('/api/order', async (req, res) => {
             success: false,
             error: 'Buyurtma botga yuborilmadi. Iltimos, qayta urinib ko\'ring yoki ofitsiantga ayting.',
             orderId: order.id,
-            retryable: true
+            retryable: true,
+            code: tg.code || 'TG_NET'
         });
     } catch (error) {
         console.error('❌ /api/order xatosi:', error);
-        return res.status(500).json({ success: false, error: 'Server xatosi. Qayta urinib ko\'ring.' });
+        return res.status(500).json({ success: false, error: 'Server xatosi. Qayta urinib ko\'ring.', code: 'SRV' });
     }
 });
 
@@ -1412,7 +1439,7 @@ async function postToTelegram(chatId, text, parseMode, timeoutMs = TELEGRAM_TIME
 // - tarmoq xatosi (ECONNRESET, timeout, 5xx, 429) bo'lsa qayta uriniladi (umumiy muddat doirasida)
 // - HTML tahlil xatosi bo'lsa oddiy matn sifatida qayta yuboriladi (buyurtma yo'qolmaydi)
 // Qaytaradi: { ok, error, hint }  (kamida bitta chatga yetib borsa ok=true)
-async function sendToTelegram(message, chatId = null) {
+async function sendToTelegram(message, chatId = null, opts = {}) {
     if (!BOT_TOKEN) {
         console.error('❌ BOT_TOKEN yo\'q!');
         return { ok: false, error: 'BOT_TOKEN o\'rnatilmagan', hint: 'Vercel → Environment Variables ga BOT_TOKEN qo\'shing va Redeploy qiling.' };
@@ -1424,7 +1451,7 @@ async function sendToTelegram(message, chatId = null) {
     }
 
     const plain = String(message).replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-    const deadline = Date.now() + TELEGRAM_TOTAL_MS;
+    const deadline = Date.now() + (opts.budgetMs || TELEGRAM_TOTAL_MS);
     const leftMs = () => Math.max(1500, Math.min(TELEGRAM_TIMEOUT_MS, deadline - Date.now() - 200));
 
     const sendOne = async (target) => {
@@ -1458,7 +1485,7 @@ async function sendToTelegram(message, chatId = null) {
     if (results.some(r => r.ok)) return { ok: true };
     const failed = results.find(r => r.info) || {};
     const info = failed.info || { text: 'Noma\'lum xato', hint: null };
-    return { ok: false, error: info.text, hint: info.hint };
+    return { ok: false, error: info.text, hint: info.hint, code: info.status ? 'TG_' + info.status : 'TG_NET' };
 }
 
 // Foydalanuvchi ruxsatini tekshirish
