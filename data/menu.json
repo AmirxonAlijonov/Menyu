@@ -336,6 +336,42 @@
         "after": "main2_10"
       },
       {
+        "id": "main2_sazan_baliq",
+        "title": "Sazan Baliq",
+        "description": "Qovurilgan sazan baliq.",
+        "price": "180,000 so'm",
+        "priceValue": 180000,
+        "image": "/images/baliq_sazan.jpg",
+        "hasSizes": true,
+        "sizes": {
+          "katta": {
+            "desc": "Katta",
+            "price": 180000
+          },
+          "kichik": {
+            "desc": "Kichik",
+            "price": 160000
+          }
+        },
+        "hasWeight": false,
+        "available": true,
+        "since": 4,
+        "after": "main2_qanotcha"
+      },
+      {
+        "id": "main2_sudak_file",
+        "title": "Sudak File",
+        "description": "Qovurilgan sudak baliq filesi.",
+        "price": "150,000 so'm",
+        "priceValue": 150000,
+        "image": "/images/baliq_sudak.jpg",
+        "hasSizes": false,
+        "hasWeight": false,
+        "available": true,
+        "since": 4,
+        "after": "main2_sazan_baliq"
+      },
+      {
         "id": "main2_11",
         "title": "Mol Go'shtli Qozon Kabob",
         "description": "Qozonda pishirilgan mol go'shtli mazali kabob. Sabzavotlar va maxsus ziravorlar bilan.",
@@ -599,6 +635,19 @@
         "imageSource": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS6obLN0Bw0xWabzQOGpXmWiTMD9WV8FDy_BTQq9e0evVYePY6FnojCI-8&s=10"
       },
       {
+        "id": "drink_gazsiz_katta",
+        "title": "Gazsiz Suv (katta)",
+        "description": "Gazsiz suv, katta idishda.",
+        "price": "65,000 so'm",
+        "priceValue": 65000,
+        "image": "/images/drink_15.jpg",
+        "hasSizes": false,
+        "hasWeight": false,
+        "available": true,
+        "since": 4,
+        "after": "drink_15"
+      },
+      {
         "id": "drink_16",
         "title": "Ayron",
         "description": "Ayron. Yog'li va tetiklashtiruvchi ichimlik.",
@@ -685,6 +734,30 @@
         "hasWeight": false,
         "available": true,
         "since": 2
+      },
+      {
+        "id": "extras_limon",
+        "title": "Limon",
+        "description": "Yangi limon.",
+        "price": "10,000 so'm",
+        "priceValue": 10000,
+        "image": "",
+        "hasSizes": false,
+        "hasWeight": false,
+        "available": true,
+        "since": 4
+      },
+      {
+        "id": "extras_xalodni",
+        "title": "Xalodni",
+        "description": "",
+        "price": "30,000 so'm",
+        "priceValue": 30000,
+        "image": "",
+        "hasSizes": false,
+        "hasWeight": false,
+        "available": true,
+        "since": 4
       }
     ]
   },
@@ -711,7 +784,7 @@
       "since": 2
     }
   },
-  "seedVersion": 3,
+  "seedVersion": 4,
   "seedPatches": [
     {
       "id": "extras_meva",
