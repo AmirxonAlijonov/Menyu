@@ -122,6 +122,15 @@ function kvT(promise) {
     ]).finally(() => clearTimeout(timer));
 }
 
+// Vercel'da fayl tizimi faqat o'qish uchun: KV ulanmagan bo'lsa, o'zgarish hech qayerda saqlanmaydi.
+// Avval bu holat jimgina "muvaffaqiyatli" ko'rinardi va o'zgarishlar server qayta ishga tushganda yo'qolardi.
+const ON_VERCEL = !!process.env.VERCEL;
+function noPersistenceError() {
+    const err = new Error("Vercel'da saqlash bazasi (KV) ulanmagan — o'zgarish doimiy saqlanmaydi. Vercel → Storage → Upstash Redis ni (KV prefiksi bilan) loyihaga ulang va Redeploy qiling.");
+    err.code = 'KV_WRITE_FAILED';
+    return err;
+}
+
 // ============================================
 // KV (Redis) XATOLARI
 // ============================================
@@ -203,6 +212,7 @@ async function loadMenuData(opts) {
 async function saveMenuData(data) {
     // Mahalliy faylga yozish (lokal ishlab chiqish uchun; Vercel'da xato bo'lsa e'tiborga olinmaydi)
     writeFileJSON(menuDataPath, data);
+    if (!kvEnabled && ON_VERCEL) throw noPersistenceError();
 
     if (kvEnabled) {
         try {
@@ -243,6 +253,7 @@ async function loadOrdersData(opts) {
 async function saveOrdersData(data) {
     if (Array.isArray(data)) trimOrders(data);
     writeFileJSON(ordersDataPath, data);
+    if (!kvEnabled && ON_VERCEL) throw noPersistenceError();
 
     if (kvEnabled) {
         try {
@@ -310,7 +321,12 @@ function loadBundledMenu() {
     return readFileJSON(menuDataPath, null);
 }
 
+function loadOrdersFile() { return readFileJSON(ordersDataPath, []); }
+function loadSettingsFile() { return readFileJSON(settingsDataPath, defaultSettings); }
+
 module.exports = {
+    loadOrdersFile,
+    loadSettingsFile,
     loadBundledMenu,
     describeKvError,
     kvPing,

@@ -115,3 +115,15 @@
 - Buyurtma yo'lida KV o'qish 2 soniyadan oshmaydi; KV javob bermasa, 15 soniya davomida unga umuman murojaat qilinmaydi (xotiradagi menyu bilan ishlanadi) — keyingi buyurtmalar kechikmaydi.
 - Telegram'ga yuborishga qolgan vaqt hisoblanadi (so'rov boshidan ~9.3 s ichida), KV'ga yozish 2.5 soniya bilan cheklangan va javobni kutdirmaydi.
 - Xato bo'lsa, saytdagi xabarda qisqa kod ko'rinadi: `[TG_401]` (token xato), `[TG_400]` (chat topilmadi), `[TG_NET]` (tarmoq), `[SRV]` (server xatosi).
+
+## Baliq, Limon, Xalodni, Gazsiz suv (katta)
+- **Asosiy taomlar:** Sazan Baliq (hajm: Katta 180,000 / Kichik 160,000 so'm, `baliq_sazan.jpg`) va Sudak File (150,000 so'm, `baliq_sudak.jpg`) — Qanotchadan keyin.
+- **Qo'shimcha:** Limon — 10,000 so'm, Xalodni — 30,000 so'm (rasmsiz — taom belgisi chiqadi).
+- **Ichimliklar:** Gazsiz Suv (katta) — 65,000 so'm (mavjud "Gazsiz Suv" 5,000 so'm dan ajratish uchun; rasmi o'sha suvniki).
+- `seedVersion` = 4: bu mahsulotlar Vercel'dagi jonli (KV) menyuga ham bir marta o'z-o'zidan qo'shiladi.
+
+## Admin o'zgarishlari yo'qolib qolmasligi (doimiy saqlash)
+- **Xato (ma'lumot yo'qolishi):** server sovuq ishga tushganda KV vaqtincha javob bermasa, fayldagi eski menyu xotiraga olinib, KV'ga YOZIB yuborilardi va admin o'zgarishlari eski ma'lumot bilan almashib ketardi. Endi KV'dan o'qib bo'lmasa, vaqtincha fayldagi nusxa ko'rsatiladi, lekin KV'ga hech narsa yozilmaydi.
+- **Jimgina saqlamaslik:** Vercel'da KV ulanmagan bo'lsa, o'zgarishlar "saqlandi" deb ko'rinib, server qayta ishga tushganda yo'qolardi. Endi aniq xato chiqadi ("KV ulanmagan"), saqlab bo'lmaydi.
+- **Eski nusxa ustiga yozmaslik:** admin o'zgartirganda KV'dan yangi ma'lumot o'qilmagan bo'lsa (aloqa yo'q), so'rov rad etiladi (503) — boshqa instance yozgan ma'lumotni o'chirib yubormaslik uchun.
+- **Admin panelda qizil banner:** KV ulanmagan yoki ishlamayotgan bo'lsa, panel ochilganda yuqorida ogohlantirish chiqadi.

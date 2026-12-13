@@ -319,6 +319,28 @@ function showAdminPanel() {
     loginPage.style.display = 'none';
     adminPanel.style.display = 'block';
     loadDashboard();
+    checkKvBanner();
+}
+
+// Saqlash bazasi (KV) ishlamasa, o'zgarishlar saqlanmasligini oldindan ko'rsatamiz
+// (aks holda o'zgarishlar "saqlandi" deb ko'rinib, keyin yo'qolib qolardi).
+async function checkKvBanner() {
+    const el = document.getElementById('kvBanner');
+    if (!el) return;
+    try {
+        const d = await apiRequest('/api/admin/kv-status');
+        if (d.onVercel && !d.enabled) {
+            el.textContent = "⚠️ Saqlash bazasi (KV) ulanmagan: admin paneldagi o'zgarishlar saqlanmaydi (server qayta ishga tushganda yo'qoladi). Vercel → Storage → Upstash Redis ni KV prefiksi bilan ulang va Redeploy qiling.";
+            el.style.display = 'block';
+        } else if (d.enabled && !d.ok) {
+            el.textContent = "⚠️ Saqlash bazasi (KV) ishlamayapti: " + (d.hint || d.message || "noma'lum xato") + " O'zgarishlar saqlanmasligi mumkin — Sozlamalar → «KV ni tekshirish».";
+            el.style.display = 'block';
+        } else {
+            el.style.display = 'none';
+        }
+    } catch (e) {
+        el.style.display = 'none';
+    }
 }
 
 // ============================================

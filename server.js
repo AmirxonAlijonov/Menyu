@@ -198,36 +198,6 @@ async function applySeedUpdates() {
     }
 }
 
-// Ma'lumotlarni startda yuklash. Har bir API so'rovi shu va'daning tugashini kutadi,
-// shuning uchun server endi ishga tushayotgan paytda kelgan so'rov bo'sh menyu ko'rmaydi.
-const initPromise = (async () => {
-    try {
-        menuData = normalizeMenuData(await storage.loadMenuData());
-        await applySeedUpdates();
-        console.log('✅ Menu data loaded');
-    } catch (e) {
-        console.error('❌ Menu load xatosi:', e.message);
-    }
-    try {
-        ordersData = await storage.loadOrdersData();
-        console.log('✅ Orders data loaded');
-    } catch (e) {
-        console.error('❌ Orders load xatosi:', e.message);
-    }
-    try {
-        settingsData = await storage.loadSettings();
-    } catch (e) {
-        console.error('❌ Settings load xatosi:', e.message);
-    }
-})();
-
-// KV (doimiy saqlash) yoqilgan bo'lsa, Vercel'da bir nechta instance bo'lishi mumkin va admin o'zgartirgan
-// ma'lumot hammasida bir xil bo'lishi kerak. Lekin har so'rovda uchala kalitni o'qish Upstash limitini tez
-// tugatadi (bepul tarifda cheklangan), shuning uchun:
-//   - har so'rov faqat o'ziga kerakli kalitni o'qiydi (need(...));
-//   - o'qish natijasi qisqa muddat (TTL) xotirada turadi;
-//   - yozuvchi so'rovlar (POST/PUT/DELETE) har doim yangisini o'qib, keyin o'zgartiradi;
-//   - KV o'qilmasa, joriy xotiradagi ma'lumot saqlanadi (eski fayl ma'lumoti ustiga yozilmaydi).
 // KV javob bermasa, bir necha soniya uni qayta-qayta kutmaymiz (xotiradagi ma'lumot bilan ishlaymiz)
 let kvDownUntil = 0;
 const KV_COOLDOWN_MS = 15000;
@@ -242,6 +212,49 @@ function withTimeout(promise, ms, label) {
     ]).finally(() => clearTimeout(timer));
 }
 
+// Ma'lumotlarni startda yuklash. Har bir API so'rovi shu va'daning tugashini kutadi,
+// shuning uchun server endi ishga tushayotgan paytda kelgan so'rov bo'sh menyu ko'rmaydi.
+const initPromise = (async () => {
+    const kvOn = storage.kvEnabled;
+    // KV yoqilgan bo'lsa: faqat KV dan MUVAFFAQIYATLI o'qilgan ma'lumot asosiy hisoblanadi.
+    // O'qib bo'lmasa, vaqtincha fayldagi nusxa ko'rsatiladi, lekin KV ga HECH NARSA yozilmaydi
+    // (aks holda admin o'zgartirgan menyu eski fayl ma'lumoti bilan almashib ketardi).
+    const fromKv = (fn) => withTimeout(fn({ strict: true }), 6000, 'KV');
+    try {
+        menuData = normalizeMenuData(kvOn ? await fromKv(storage.loadMenuData) : await storage.loadMenuData());
+        if (kvOn) await applySeedUpdates();
+        console.log('✅ Menu data loaded');
+    } catch (e) {
+        console.error('❌ Menu load xatosi:', e.message);
+        if (kvOn) {
+            markKvDown();
+            menuData = normalizeMenuData(storage.loadBundledMenu() || menuData);
+            console.warn('⚠️ KV dan o\'qib bo\'lmadi: vaqtincha fayldagi menyu ko\'rsatiladi, KV ga hech narsa yozilmaydi.');
+        }
+    }
+    try {
+        ordersData = (kvOn && !kvIsDown()) ? await fromKv(storage.loadOrdersData) : (kvOn ? storage.loadOrdersFile() : await storage.loadOrdersData());
+        console.log('✅ Orders data loaded');
+    } catch (e) {
+        console.error('❌ Orders load xatosi:', e.message);
+        if (kvOn) { markKvDown(); ordersData = storage.loadOrdersFile(); }
+    }
+    try {
+        settingsData = (kvOn && !kvIsDown()) ? await fromKv(storage.loadSettings) : (kvOn ? storage.loadSettingsFile() : await storage.loadSettings());
+    } catch (e) {
+        console.error('❌ Settings load xatosi:', e.message);
+        if (kvOn) { markKvDown(); settingsData = storage.loadSettingsFile(); }
+    }
+})();
+
+
+// KV (doimiy saqlash) yoqilgan bo'lsa, Vercel'da bir nechta instance bo'lishi mumkin va admin o'zgartirgan
+// ma'lumot hammasida bir xil bo'lishi kerak. Lekin har so'rovda uchala kalitni o'qish Upstash limitini tez
+// tugatadi (bepul tarifda cheklangan), shuning uchun:
+//   - har so'rov faqat o'ziga kerakli kalitni o'qiydi (need(...));
+//   - o'qish natijasi qisqa muddat (TTL) xotirada turadi;
+//   - yozuvchi so'rovlar (POST/PUT/DELETE) har doim yangisini o'qib, keyin o'zgartiradi;
+//   - KV o'qilmasa, joriy xotiradagi ma'lumot saqlanadi (eski fayl ma'lumoti ustiga yozilmaydi).
 const DATA_TTL_MS = { menu: 15000, orders: 5000, settings: 30000 };
 const dataFreshAt = { menu: 0, orders: 0, settings: 0 };
 
@@ -284,12 +297,31 @@ function needWithin(timeoutMs, ...keys) {
 }
 const need = (...keys) => needWithin(5000, ...keys);
 
+// O'zgartiruvchi (POST/PUT/DELETE) admin so'rovlari uchun: KV dan yangi ma'lumot o'qilmagan bo'lsa, so'rov rad etiladi,
+// chunki eski xotira nusxasi asosida saqlash KV dagi haqiqiy (boshqa instance yozgan) ma'lumotni o'chirib yuborardi.
+function needStrict(...keys) {
+    const base = needWithin(5000, ...keys);
+    return async (req, res, next) => {
+        await base(req, res, async () => {
+            if (storage.kvEnabled && req.method !== 'GET' && !keys.every(k => req._freshKeys && req._freshKeys.has(k))) {
+                return res.status(503).json({
+                    success: false,
+                    error: "Saqlash bazasi (KV) bilan aloqa yo'q — o'zgarish saqlanmadi (eski ma'lumot ustiga yozib yubormaslik uchun). Biroz kutib qayta urinib ko'ring.",
+                    code: 'KV_UNREACHABLE'
+                });
+            }
+            next();
+        });
+    };
+}
+
 app.use('/api/', async (req, res, next) => { req._t0 = Date.now(); await initPromise; next(); });
 app.use('/api/menu', need('menu'));
 app.use('/api/order', needWithin(2000, 'menu', 'orders'));
-app.use('/api/admin/menu', need('menu'));
-app.use('/api/admin/categories', need('menu'));
-app.use('/api/admin/orders', need('orders'));
+app.use('/api/admin/menu', needStrict('menu'));
+app.use('/api/admin/categories', needStrict('menu'));
+app.use('/api/admin/orders', needStrict('orders'));
+app.use('/api/admin/password', needStrict('settings'));
 app.use('/api/admin', need('settings'));
 
 // ============================================
