@@ -1,6 +1,6 @@
                         // Service Worker - PWA uchun (cache-first strategiyasi)
-const CACHE_NAME = 'alsafar-menu-v15';
-const STATIC_CACHE = 'alsafar-static-v15';
+const CACHE_NAME = 'alsafar-menu-v17';
+const STATIC_CACHE = 'alsafar-static-v17';
 const IMAGE_CACHE = 'alsafar-images-v2';
 const API_CACHE = 'alsafar-api-cache-v4';
 
