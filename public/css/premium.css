@@ -307,3 +307,186 @@ body.has-cart-bar .category-page { padding-bottom: 120px; }
 .loc-modal .location-btn { position: sticky; bottom: -22px; z-index: 2; margin-top: 14px; }
 .loc-modal { padding-bottom: 22px; }
 .loc-modal .location-btn { background: linear-gradient(135deg, #e67e22, #f39c12) !important; box-shadow: 0 12px 26px -10px rgba(230, 126, 34, .8) !important; color: #fff !important; }
+
+
+/* ===== Kategoriya sahifasi: mahsulotlar BUTUN ekranda ===== */
+body.in-category #mainPage { display: none !important; }
+body .slider-wrapper.category-page.active {
+    display: block !important;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    z-index: 50;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: #f6f7fb;
+    animation: catIn .35s ease both;
+}
+@keyframes catIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+body .slider-wrapper.category-page.active::before {
+    content: "";
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 104px;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(#f6f7fb 62%, rgba(246, 247, 251, 0));
+}
+body .slider-wrapper.category-page.active .menu-container {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    min-height: 100%;
+    max-height: none;
+    overflow: visible;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    animation: none;
+    padding: 108px clamp(14px, 3vw, 48px) 130px;
+}
+body .category-page .menu-title { position: relative; z-index: 2; font-size: clamp(24px, 3.6vw, 38px); margin: 0 0 26px; }
+body .slider-wrapper.category-page.active .mobile-cards-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 22px;
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0;
+}
+body .category-page .mobile-card { border-radius: 22px; box-shadow: 0 14px 34px -16px rgba(20, 23, 43, .35); }
+body .category-page .mobile-card:hover { transform: translateY(-6px); box-shadow: 0 26px 50px -20px rgba(20, 23, 43, .45); }
+body .category-page .mobile-card img { height: 210px; }
+
+/* Orqaga tugmasi: yuqorida, logo yonida */
+body .category-page .back-btn {
+    position: fixed;
+    top: 20px;
+    left: 92px;
+    bottom: auto;
+    transform: none;
+    z-index: 1000;
+    width: auto;
+    max-width: none;
+    height: 60px;
+    margin: 0;
+    padding: 0 26px;
+    font-size: 16px;
+    border-radius: 30px;
+    color: #fff;
+    background: #14172b;
+    box-shadow: 0 14px 30px -12px rgba(20, 23, 43, .6);
+}
+body .category-page .back-btn:hover { transform: translateY(-2px); background: #1d2342; box-shadow: 0 18px 34px -12px rgba(20, 23, 43, .7); }
+body .category-page .back-btn:active { transform: scale(.97); }
+
+@media (max-width: 640px) {
+    body .slider-wrapper.category-page.active .menu-container { padding: 96px 12px 130px; }
+    body .slider-wrapper.category-page.active .mobile-cards-container { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    body .category-page .mobile-card { border-radius: 18px; }
+    body .category-page .mobile-card img { height: 120px; }
+    body .category-page .mobile-card .info { padding: 10px 8px 12px; }
+    body .category-page .mobile-card .info h2 { font-size: 14px; line-height: 1.25; }
+    body .category-page .mobile-card .info .price { font-size: 12px; padding: 8px 10px; }
+    body .category-page .back-btn { left: 88px; height: 56px; top: 22px; padding: 0 20px; font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) { body .slider-wrapper.category-page.active { animation: none; } }
+
+
+/* Kartalarni tekislash: style.css dagi mobil qoidalar (margin-top, max-height, chapga tekislash) bekor qilinadi */
+body .slider-wrapper.category-page.active .mobile-cards-container {
+    max-height: none;
+    overflow: visible;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding: 0;
+    align-items: stretch;
+}
+body .slider-wrapper.category-page.active .mobile-cards-container > .mobile-card,
+body .slider-wrapper.category-page.active .mobile-cards-container > .mobile-card:first-child {
+    margin: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+}
+body .slider-wrapper.category-page.active .mobile-card .info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    text-align: center;
+    gap: 10px;
+}
+body .slider-wrapper.category-page.active .mobile-card .info h2 { margin: 0; text-align: center; color: #14172b; }
+body .slider-wrapper.category-page.active .mobile-card .info .price {
+    display: block;
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-weight: 600;
+    text-align: center;
+    color: #fff;
+    background: linear-gradient(135deg, #e67e22, #f39c12);
+    box-shadow: 0 10px 20px -10px rgba(230, 126, 34, .8);
+}
+
+/* Telefonda yuqori qator: logo, "Orqaga" va savat bir chiziqda */
+@media (max-width: 640px) {
+    body .site-logo { top: 24px; left: 12px; width: 56px; height: 56px; }
+    body .category-page .back-btn { top: 24px; left: 78px; height: 56px; padding: 0 22px; }
+}
+
+
+/* ===== Telefon: oynalar haqiqiy ko'rinadigan balandlikka moslanadi (--app-h) ===== */
+:root { --app-h: 100dvh; }
+.fullscreen-modal { height: var(--app-h) !important; max-height: var(--app-h) !important; }
+@media (max-width: 1024px) {
+    #mainPage .menu-container { max-height: var(--app-h); }
+}
+
+/* Joylashuv oynasi: telefonda pastdan chiqadigan varaq, bosh barmoq yetadigan joyda */
+#tableSelectModal { align-items: flex-end !important; }
+@media (min-width: 641px) { #tableSelectModal { align-items: center !important; } }
+.loc-modal { max-height: calc(var(--app-h) - 12px); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+@keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 640px) {
+    .loc-modal {
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        border-radius: 26px 26px 0 0;
+        padding: 22px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+        animation: sheetUp .3s ease both;
+    }
+    .loc-modal .location-btn { bottom: calc(-16px - env(safe-area-inset-bottom, 0px)); }
+    .loc-title { font-size: 20px; }
+    .loc-sub { margin-bottom: 12px; }
+    .loc-number input { font-size: 16px; } /* iOS da fokusda sahifa kattalashib ketmasligi uchun */
+}
+
+/* Telefonda ixcham plitkalar: hammasi kichik ekranga sig'adi */
+@media (max-width: 640px) {
+    .loc-options { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .loc-tile { padding: 10px 4px; border-radius: 14px; }
+    .loc-tile .loc-name { font-size: 13px; line-height: 1.2; }
+    .loc-tile:not([data-key="self"]) small { display: none; }
+    .loc-tile[data-key="self"] { padding: 10px 8px; }
+}
+@media (max-height: 640px) { .loc-sub { display: none; } .loc-title { margin-bottom: 12px; } }
+
+/* Telefonda: raqam tugmalari yetarli, matn maydoni yashiriladi (klaviatura ochilmaydi); plitkalar 4 tadan */
+@media (max-width: 640px) {
+    .loc-options { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
+    .loc-tile[data-key="self"] { grid-column: 1 / -1; }
+    .loc-number.has-buttons input { display: none; }
+    .loc-number { margin-top: 12px; }
+    .loc-numbers { margin-top: 6px; }
+}
+
+@media (max-width: 640px) {
+    .fullscreen-modal .loc-modal { padding-left: 16px !important; padding-right: 16px !important; }
+}

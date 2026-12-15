@@ -522,7 +522,7 @@ function renderMenu() {
             <h1 class="menu-title">${escapeHtml(categoryTitle(cat))}</h1>
             <div class="mobile-cards-container" id="cards-${id}">${cards}</div>
         </div>
-        <button class="back-btn" onclick="showMainPage()">Orqaga</button>
+        <button class="back-btn" onclick="showMainPage()" aria-label="Kategoriyalarga qaytish">← Orqaga</button>
     </div>`;
     }).join('');
 
@@ -535,6 +535,7 @@ function renderMenu() {
             document.getElementById('mainPage').classList.add('active');
         }
     }
+    syncCategoryView();
 }
 
 function getApiUrl() {
@@ -561,17 +562,37 @@ function openCategory(category) {
 
     // Tanlangan sahifani ko'rsatish
     page.classList.add('active');
+    page.scrollTop = 0;
 
     // Joriy bo'limni saqlash
     currentCategory = category;
     currentIndexCategory = 0;
+
+    syncCategoryView();
+    // Telefonning "orqaga" tugmasi ham kategoriyalarga qaytarishi uchun
+    try {
+        if (!(history.state && history.state.view === 'category')) history.pushState({ view: 'category' }, '');
+    } catch (e) { /* history mavjud emas */ }
+}
+
+// Kategoriya ochiq bo'lsa, bosh sahifa yashiriladi (mahsulotlar butun ekranda ko'rinadi)
+function syncCategoryView() {
+    document.body.classList.toggle('in-category', !!document.querySelector('.category-page.active'));
 }
 
 // Bosh sahifani ko'rsatish
-function showMainPage() {
+function showMainPage(fromPop) {
     document.querySelectorAll('.category-page').forEach(p => p.classList.remove('active'));
     document.getElementById('mainPage').classList.add('active');
+    syncCategoryView();
+    // Tugma/logo orqali qaytilganda tarix yozuvini ham ortga qaytaramiz
+    if (fromPop !== true) {
+        try { if (history.state && history.state.view === 'category') history.back(); } catch (e) { /* ignore */ }
+    }
 }
+window.addEventListener('popstate', () => {
+    if (document.querySelector('.category-page.active')) showMainPage(true);
+});
 
 // Slaydni ko'rsatish funksiyasi (category uchun)
 function showSlideCategory(index) {
@@ -1141,6 +1162,17 @@ modal.addEventListener('click', (e) => {
 
 
 
+// Telefonda 100vh brauzer panellarini ham o'z ichiga oladi, shuning uchun oynalarning pastki qismi
+// (masalan "Saqlash" tugmasi) panel ostida qolib ketadi. Haqiqiy ko'rinadigan balandlikni o'lchaymiz.
+function syncAppHeight() {
+    const h = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    document.documentElement.style.setProperty('--app-h', Math.round(h) + 'px');
+}
+syncAppHeight();
+window.addEventListener('resize', syncAppHeight);
+window.addEventListener('orientationchange', syncAppHeight);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', syncAppHeight);
+
 // ==================== JOYLASHUV (admin paneldan boshqariladi) ====================
 const DEFAULT_LOCATIONS = {
     stol:   { enabled: true, label: 'Stol', max: 18 },
@@ -1222,6 +1254,7 @@ function selectLocType(key) {
     input.max = c.max;
     input.value = '';
     const nums = document.getElementById('locNumbers');
+    numBox.classList.toggle('has-buttons', c.max <= 30);
     nums.innerHTML = c.max <= 30
         ? Array.from({ length: c.max }, (_, i) => '<button type="button" class="loc-num" data-n="' + (i + 1) + '" onclick="pickLocNumber(' + (i + 1) + ')">' + (i + 1) + '</button>').join('')
         : '';
