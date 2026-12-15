@@ -1244,7 +1244,7 @@ function selectLocType(key) {
     const c = locationConfig[key];
     if (key === 'self') {
         numBox.style.display = 'none';
-        note.textContent = c.noFee !== false ? "O'zingiz xizmat qilsangiz, xizmat haqi (8%) olinmaydi." : "Buyurtmani o'zingiz olib ketasiz.";
+        note.textContent = c.noFee !== false ? "Buyurtmani olib ketishni unutmang." : "Buyurtmani o'zingiz olib ketasiz.";
         return;
     }
     note.textContent = '';
