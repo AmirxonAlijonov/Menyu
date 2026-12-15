@@ -1,6 +1,6 @@
                         // Service Worker - PWA uchun (cache-first strategiyasi)
-const CACHE_NAME = 'alsafar-menu-v21';
-const STATIC_CACHE = 'alsafar-static-v21';
+const CACHE_NAME = 'alsafar-menu-v22';
+const STATIC_CACHE = 'alsafar-static-v22';
 const IMAGE_CACHE = 'alsafar-images-v2';
 const API_CACHE = 'alsafar-api-cache-v4';
 
@@ -171,40 +171,25 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // Static assets - stale-while-revalidate strategy
-    // First serve from cache, then update cache in background
-    console.log('[SW] Static request - stale-while-revalidate:', pathname);
+    // Static assets (HTML/CSS/JS) - network-first: internet bor bo'lsa har doim YANGI versiya
+    // (deploydan keyin eski dizayn ko'rinib qolmasligi uchun), internet yo'q bo'lsa keshdan beriladi.
     event.respondWith(
-        caches.open(STATIC_CACHE)
-            .then((cache) => {
-                return cache.match(event.request)
-                    .then((cachedResponse) => {
-                        // Fetch from network in background
-                        const fetchPromise = fetch(event.request)
-                            .then((response) => {
-                                // Don't cache non-successful responses
-                                if (!response || response.status !== 200 || event.request.method !== 'GET') {
-                                    return response;
-                                }
-
-                                // Clone and cache the new response (xatolik bo'lsa e'tiborga olinmaydi)
-                                cache.put(event.request, response.clone()).catch(() => {});
-
-                                return response;
-                            })
-                            .catch((err) => {
-                                console.log('[SW] Network fetch failed:', err);
-                                // Return offline page for navigation requests
-                                if (event.request.mode === 'navigate') {
-                                    return caches.match('/index.html');
-                                }
-                            });
-
-                        // Return cached response immediately if available
-                        // Otherwise wait for network response
-                        return cachedResponse || fetchPromise;
-                    });
-            })
+        caches.open(STATIC_CACHE).then((cache) =>
+            fetch(event.request)
+                .then((response) => {
+                    if (response && response.status === 200) {
+                        cache.put(event.request, response.clone()).catch(() => {});
+                    }
+                    return response;
+                })
+                .catch(() =>
+                    cache.match(event.request).then((exact) => exact || cache.match(event.request, { ignoreSearch: true })).then((cached) => {
+                        if (cached) return cached;
+                        if (event.request.mode === 'navigate') return caches.match('/index.html');
+                        return Response.error();
+                    })
+                )
+        )
     );
     } catch (err) {
         // Oxirgi himoya: har qanday kutilmagan xato bo'lsa, so'rovni

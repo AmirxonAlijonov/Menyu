@@ -24,7 +24,7 @@
     </script>
     <base href="/">
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/premium.css">
+    <link rel="stylesheet" href="css/premium.css?v=22">
     <style>.cart-bar{position:fixed;left:50%;bottom:0;transform:translate(-50%,160%)}</style>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="preload" as="image" href="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500"
@@ -141,17 +141,21 @@
     <div class="fullscreen-modal" id="tableSelectModal" style="display: none;">
         <div class="modal-content loc-modal">
             <button class="close-btn" id="locCloseBtn" onclick="closeLocationModal()" style="display:none">&times;</button>
-            <h2 class="loc-title">📍 Joylashuvni tanlang</h2>
-            <p class="loc-sub">Qayerda o'tirganingizni tanlang yoki o'zingiz xizmat qiling.</p>
-            <div class="loc-options" id="locOptions"></div>
-            <div class="loc-number" id="locNumberBox" style="display:none">
-                <label id="locNumberLabel" for="locNumber"></label>
-                <input type="number" id="locNumber" inputmode="numeric" min="1" oninput="syncLocNumber()">
-                <div class="loc-numbers" id="locNumbers"></div>
+            <div class="loc-body">
+                <h2 class="loc-title">📍 Joylashuvni tanlang</h2>
+                <p class="loc-sub">Qayerda o'tirganingizni tanlang yoki o'zingiz xizmat qiling.</p>
+                <div class="loc-options" id="locOptions"></div>
+                <div class="loc-number" id="locNumberBox" style="display:none">
+                    <label id="locNumberLabel" for="locNumber"></label>
+                    <input type="number" id="locNumber" inputmode="numeric" min="1" oninput="syncLocNumber()">
+                    <div class="loc-numbers" id="locNumbers"></div>
+                </div>
+                <p class="loc-note" id="locNote"></p>
+                <p class="loc-error" id="locError"></p>
             </div>
-            <p class="loc-note" id="locNote"></p>
-            <p class="loc-error" id="locError"></p>
-            <button class="location-btn" id="locSaveBtn" onclick="saveInitialLocation()">Saqlash</button>
+            <div class="loc-footer">
+                <button class="location-btn" id="locSaveBtn" onclick="saveInitialLocation()">Saqlash</button>
+            </div>
         </div>
     </div>
     <div class="cart-btn" id="cartBtn" onclick="toggleCart()">
@@ -193,7 +197,7 @@
             instagram: 'https://www.instagram.com/alsafar_gijduvon/'
         };
     </script>
-    <script src="index.js?v=21"></script>
+    <script src="index.js?v=22"></script>
     <script>
         // Set decoding="async" on all images for better performance
         document.addEventListener('DOMContentLoaded', function () {
