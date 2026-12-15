@@ -574,7 +574,7 @@ function buildOrderMessage(order) {
 
     text += `\n━━━━━━━━━━━━━━━━━━\n`;
     text += `🧾 Mahsulotlar: ${formatPrice(order.totalAmount)}\n`;
-    text += `📊 Xizmat haqi (8%): ${formatPrice(order.serviceFee)}\n`;
+    text += order.selfService ? `📊 Xizmat haqi: yo'q (o'zi xizmat)\n` : `📊 Xizmat haqi (8%): ${formatPrice(order.serviceFee)}\n`;
     text += `💳 <b>Jami to'lov: ${formatPrice(order.finalTotal)}</b>\n`;
     text += `━━━━━━━━━━━━━━━━━━\n`;
 
@@ -582,6 +582,7 @@ function buildOrderMessage(order) {
     else if (order.tabchaNumber) text += `🛏️ Tabchan raqami: <b>${e(order.tabchaNumber)}</b>\n`;
     else if (order.kabinaNumber) text += `🚪 Kabina raqami: <b>${e(order.kabinaNumber)}</b>\n`;
     else if (order.tableNumber) text += `🪑 Stol raqami: <b>${e(order.tableNumber)}</b>\n`;
+    else if (order.selfService) text += `🚶 <b>O'zi xizmat (olib ketadi)</b>\n`;
     else if (order.address) text += `📍 Manzil: ${e(order.address)}\n`;
 
     if (order.comment) text += `💬 Izoh: ${e(order.comment)}\n`;
@@ -636,7 +637,9 @@ app.post('/api/order', async (req, res) => {
 
         const clean = (v, n = 80) => (v === undefined || v === null || v === '') ? null : String(v).trim().slice(0, n);
         const totalAmount = lines.reduce((sum, l) => sum + l.lineTotal, 0);
-        const serviceFee = calcServiceFee(totalAmount);
+        // O'zi xizmat qilsa (olib ketish) — 8% xizmat haqi qo'shilmaydi
+        const selfService = body.selfService === true;
+        const serviceFee = selfService ? 0 : calcServiceFee(totalAmount);
         const finalTotal = totalAmount + serviceFee;
 
         // Takroriy yuborishdan himoya (mijoz qayta bosganda / tarmoq uzilib qayta urinsa)
@@ -661,6 +664,7 @@ app.post('/api/order', async (req, res) => {
                 tabchaNumber: clean(tabchaNumber),
                 divanNumber: clean(divanNumber),
                 address: clean(address, 200),
+                selfService,
                 comment: clean(body.comment, 200),
                 totalAmount,
                 serviceFee,

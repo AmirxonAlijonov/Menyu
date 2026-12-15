@@ -1,0 +1,257 @@
+/* Al-safar — zamonaviy qatlam (style.css dan KEYIN ulanadi) */
+:root {
+    --brand: #e67e22;
+    --brand-2: #f39c12;
+    --ink: #14172b;
+    --ink-2: #1d2342;
+    --accent: #667eea;
+    --accent-2: #764ba2;
+}
+
+/* ---- Bosh sahifa maketi: kontent balandligi endi 100vh bilan cheklanmaydi ---- */
+#mainPage { align-items: flex-start; }
+#mainPage .menu-container {
+    padding: 18px 16px 36px;
+    box-shadow: none;
+}
+/* Telefon/planshetda bosh sahifa to'liq ekranli qatlam: scroll konteyner ichida.
+   Keng ekranda esa sahifaning o'zi scroll bo'ladi. */
+@media (max-width: 1024px) {
+    #mainPage .menu-container { height: 100%; max-height: 100vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+}
+@media (min-width: 1025px) {
+    #mainPage .menu-container { height: auto; max-height: none; min-height: 100vh; }
+}
+#mainPage .menu-container > * { max-width: 1180px; margin-left: auto; margin-right: auto; }
+#mainPage .logo .menu-title { font-size: 22px; margin: 4px auto 14px; letter-spacing: .3px; }
+
+/* ---- Hero ---- */
+.hero {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    margin: 0 auto 26px;
+    padding: 44px 28px 38px;
+    border-radius: 28px;
+    text-align: center;
+    color: #fff;
+    background:
+        radial-gradient(60% 90% at 12% 0%, rgba(230, 126, 34, .55) 0%, transparent 60%),
+        radial-gradient(55% 80% at 100% 100%, rgba(102, 126, 234, .55) 0%, transparent 60%),
+        linear-gradient(135deg, var(--ink) 0%, var(--ink-2) 100%);
+    border: 0;
+    box-shadow: 0 24px 60px -20px rgba(20, 23, 43, .55);
+    animation: heroIn .7s ease both;
+}
+.hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-image: radial-gradient(rgba(255, 255, 255, .07) 1px, transparent 1px);
+    background-size: 22px 22px;
+    mask-image: linear-gradient(180deg, #000, transparent 85%);
+    -webkit-mask-image: linear-gradient(180deg, #000, transparent 85%);
+}
+.hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: #ffd9a8;
+    background: rgba(255, 255, 255, .08);
+    border: 1px solid rgba(255, 255, 255, .18);
+    backdrop-filter: blur(8px);
+}
+.hero-title {
+    margin: 18px auto 12px;
+    max-width: 760px;
+    font-size: clamp(26px, 4.6vw, 46px);
+    line-height: 1.12;
+    font-weight: 700;
+    letter-spacing: -.5px;
+    color: #fff;
+}
+.hero-sub {
+    max-width: 560px;
+    margin: 0 auto 20px;
+    font-size: clamp(14px, 1.6vw, 16px);
+    line-height: 1.6;
+    color: rgba(255, 255, 255, .78);
+}
+.hero-chips { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 0 auto 26px; }
+.hero-chips span {
+    padding: 8px 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    color: #fff;
+    background: rgba(255, 255, 255, .1);
+    border: 1px solid rgba(255, 255, 255, .16);
+    backdrop-filter: blur(8px);
+}
+.hero-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 30px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 15px;
+    color: #fff;
+    text-decoration: none;
+    background: linear-gradient(135deg, var(--brand), var(--brand-2));
+    box-shadow: 0 14px 30px -8px rgba(230, 126, 34, .7);
+    transition: transform .25s ease, box-shadow .25s ease;
+}
+.hero-cta:hover { transform: translateY(-2px); box-shadow: 0 18px 36px -8px rgba(230, 126, 34, .85); color: #fff; }
+@keyframes heroIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* ---- Bo'limlar sarlavhasi ---- */
+.section-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 6px auto 16px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--ink);
+    text-align: left;
+}
+.section-head::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, #e6e8f0, transparent); }
+
+/* ---- Kategoriya kartalari ---- */
+#categoryGrid { margin: 0 auto; gap: 22px; }
+#categoryGrid .category-card {
+    height: 260px;
+    border-radius: 24px;
+    box-shadow: 0 14px 34px -14px rgba(20, 23, 43, .35);
+    transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s ease;
+}
+#categoryGrid .category-card:hover { transform: translateY(-6px); box-shadow: 0 26px 50px -18px rgba(20, 23, 43, .45); }
+#categoryGrid .category-card img { object-position: center top; }
+/* Rasm ichidagi tayyor yorliq ustini yopuvchi sarlavha paneli (ikki marta ko'rinmasligi uchun) */
+#categoryGrid .category-overlay {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 66px;
+    padding: 10px 14px;
+    background: rgba(14, 17, 36, .96);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+#categoryGrid .category-overlay h2 { font-size: 18px; margin: 0; letter-spacing: .2px; text-shadow: none; }
+
+/* ---- Pastki savat paneli ---- */
+.cart-bar {
+    position: fixed;
+    left: 50%;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    transform: translate(-50%, 160%);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    width: min(620px, calc(100% - 24px));
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 10px 10px 14px;
+    border-radius: 22px;
+    color: #fff;
+    cursor: pointer;
+    z-index: 900;
+    background: rgba(20, 23, 43, .92);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, .12);
+    box-shadow: 0 22px 50px -12px rgba(10, 12, 26, .65);
+    transition: transform .45s cubic-bezier(.2, .9, .3, 1.15), opacity .3s ease, visibility .45s;
+}
+.cart-bar.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; pointer-events: auto; }
+.cart-bar-count {
+    min-width: 44px;
+    height: 44px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    font-weight: 700;
+    font-size: 14px;
+    background: linear-gradient(135deg, var(--brand), var(--brand-2));
+}
+.cart-bar-total { font-weight: 700; font-size: 17px; letter-spacing: .2px; }
+.cart-bar-cta {
+    margin-left: auto;
+    padding: 12px 18px;
+    border-radius: 14px;
+    font-weight: 600;
+    font-size: 14px;
+    white-space: nowrap;
+    background: rgba(255, 255, 255, .12);
+}
+.cart-bar:hover .cart-bar-cta { background: rgba(255, 255, 255, .2); }
+body.has-cart-bar #mainPage .menu-container,
+body.has-cart-bar .category-page { padding-bottom: 120px; }
+
+/* ---- Taom oynasidagi "Tarkibi" ---- */
+.modal-desc-title { margin: 8px 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--brand); opacity: 1; }
+
+/* ---- Footer ---- */
+.site-footer {
+    display: grid;
+    gap: 22px;
+    justify-items: center;
+    margin: 44px auto 0;
+    padding: 34px 22px 22px;
+    border-radius: 28px;
+    text-align: center;
+    color: rgba(255, 255, 255, .8);
+    background:
+        radial-gradient(70% 120% at 0% 0%, rgba(230, 126, 34, .28) 0%, transparent 60%),
+        linear-gradient(135deg, var(--ink) 0%, var(--ink-2) 100%);
+    border: 0;
+    font-size: 14px;
+}
+.site-footer .footer-name { font-size: 22px; font-weight: 700; color: #fff; }
+.site-footer .footer-name small { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: rgba(255, 255, 255, .6); }
+.footer-socials, .site-footer .footer-phones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; width: 100%; }
+.site-footer a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 18px;
+    border-radius: 999px;
+    color: #fff;
+    font-weight: 500;
+    text-decoration: none;
+    background: rgba(255, 255, 255, .08);
+    border: 1px solid rgba(255, 255, 255, .14);
+    transition: transform .2s ease, background .2s ease;
+}
+.site-footer a:hover { transform: translateY(-2px); background: rgba(255, 255, 255, .18); color: #fff; }
+.site-footer a.ig { border: 0; background: linear-gradient(135deg, #f58529, #dd2a7b 55%, #8134af); }
+.site-footer a.tg { border: 0; background: linear-gradient(135deg, #2aabee, #229ed9); }
+.site-footer .footer-phones { align-items: center; }
+.site-footer .footer-phones > span { width: 100%; font-size: 12px; letter-spacing: 1.4px; text-transform: uppercase; color: rgba(255, 255, 255, .55); }
+.site-footer .footer-copy { width: 100%; padding-top: 16px; font-size: 12px; color: rgba(255, 255, 255, .45); border-top: 1px solid rgba(255, 255, 255, .1); }
+
+/* ---- Mobil ---- */
+@media (max-width: 640px) {
+    #mainPage .menu-container { padding: 14px 12px 28px; }
+    #mainPage .logo .menu-title { font-size: 17px; margin: 14px auto 18px; }
+    .hero { padding: 34px 18px 28px; border-radius: 24px; }
+    .hero-chips span { font-size: 12px; }
+    .section-head { font-size: 18px; }
+    #categoryGrid .category-card { height: 210px; }
+    .cart-bar-total { font-size: 15px; }
+    .cart-bar-cta { padding: 12px 14px; }
+    .site-footer { padding: 28px 16px 18px; border-radius: 24px; }
+    .site-footer a { padding: 10px 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .hero, .cart-bar { animation: none; transition: none; } }

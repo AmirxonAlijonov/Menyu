@@ -1384,15 +1384,18 @@ function renderFooter() {
     if (!el) return;
     const c = window.SITE_CONTACT || {};
     const handle = (url) => '@' + String(url).replace(/\/+$/, '').split('/').pop().replace(/[#?].*$/, '');
-    const parts = ['<div class="footer-name">🍴 Al-safar Restoran</div>'];
-    if (c.instagram) parts.push('<a href="' + escapeHtml(c.instagram.replace(/#$/, '')) + '" target="_blank" rel="noopener">📷 ' + escapeHtml(handle(c.instagram)) + '</a>');
-    if (c.telegram) parts.push('<a href="' + escapeHtml(c.telegram) + '" target="_blank" rel="noopener">✈️ ' + escapeHtml(handle(c.telegram)) + '</a>');
+    const socials = [];
+    if (c.instagram) socials.push('<a class="ig" href="' + escapeHtml(c.instagram.replace(/#$/, '')) + '" target="_blank" rel="noopener">📷 ' + escapeHtml(handle(c.instagram)) + '</a>');
+    if (c.telegram) socials.push('<a class="tg" href="' + escapeHtml(c.telegram) + '" target="_blank" rel="noopener">✈️ ' + escapeHtml(handle(c.telegram)) + '</a>');
     const phones = (c.phones || []).filter(Boolean);
+    let html = '<div class="footer-name">🍴 Al-safar Restoran<small>Menyu va onlayn buyurtma</small></div>';
+    if (socials.length) html += '<div class="footer-socials">' + socials.join('') + '</div>';
     if (phones.length) {
-        parts.push('<div class="footer-phones"><span>Bog\'lanish:</span>' + phones.map(p =>
-            '<a href="tel:' + escapeHtml(p.replace(/[^+0-9]/g, '')) + '">📞 ' + escapeHtml(p) + '</a>').join('') + '</div>');
+        html += '<div class="footer-phones"><span>Bog\'lanish</span>' + phones.map(p =>
+            '<a href="tel:' + escapeHtml(p.replace(/[^+0-9]/g, '')) + '">📞 ' + escapeHtml(p) + '</a>').join('') + '</div>';
     }
-    el.innerHTML = parts.join('');
+    html += '<div class="footer-copy">© ' + new Date().getFullYear() + ' Al-safar Restoran</div>';
+    el.innerHTML = html;
 }
 
 // Checkout - buyurtma qilish

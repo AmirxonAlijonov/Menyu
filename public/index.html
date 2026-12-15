@@ -24,6 +24,8 @@
     </script>
     <base href="/">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/premium.css">
+    <style>.cart-bar{position:fixed;left:50%;bottom:0;transform:translate(-50%,160%)}</style>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="preload" as="image" href="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500"
         imagesrcset="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500 500w, https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800 800w"
@@ -69,8 +71,9 @@
                     <span>🛒 Savatda narx oldindan ko'rinadi</span>
                 </div>
                 <a class="hero-cta" href="#categoryGrid"
-                    onclick="document.getElementById('categoryGrid').scrollIntoView({behavior:'smooth'});return false;">Menyuni ko'rish ↓</a>
+                    onclick="document.getElementById('menuSections').scrollIntoView({behavior:'smooth',block:'start'});return false;">Menyuni ko'rish ↓</a>
             </section>
+            <h3 class="section-head" id="menuSections">Menyu bo'limlari</h3>
             <div class="category-grid" id="categoryGrid">
                 <p style="text-align:center;color:#888;padding:30px;grid-column:1/-1;">⏳ Menyu yuklanmoqda...</p>
             </div>
@@ -201,7 +204,7 @@
             instagram: 'https://www.instagram.com/alsafar_gijduvon/'
         };
     </script>
-    <script src="index.js?v=17"></script>
+    <script src="index.js?v=18"></script>
     <script>
         // Set decoding="async" on all images for better performance
         document.addEventListener('DOMContentLoaded', function () {
