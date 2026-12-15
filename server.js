@@ -315,13 +315,45 @@ function needStrict(...keys) {
     };
 }
 
+// ============================================
+// JOYLASHUV SOZLAMALARI (admin paneldan boshqariladi)
+// ============================================
+const DEFAULT_LOCATIONS = {
+    stol:   { enabled: true, label: 'Stol', max: 18 },
+    kabina: { enabled: true, label: 'Kabina', max: 3 },
+    tabcha: { enabled: true, label: 'Tabchan (karavot)', max: 3 },
+    divan:  { enabled: true, label: 'Divan', max: 4 },
+    self:   { enabled: true, label: "O'zi xizmat (olib ketish)", noFee: true }
+};
+function normalizeLocations(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const out = {};
+    for (const key of Object.keys(DEFAULT_LOCATIONS)) {
+        const d = DEFAULT_LOCATIONS[key];
+        const r = src[key] && typeof src[key] === 'object' ? src[key] : {};
+        const label = typeof r.label === 'string' && r.label.trim() ? r.label.trim().slice(0, 40) : d.label;
+        const item = { enabled: r.enabled === undefined ? d.enabled : r.enabled === true, label };
+        if (key === 'self') {
+            item.noFee = r.noFee === undefined ? d.noFee : r.noFee === true;
+        } else {
+            const m = parseInt(r.max, 10);
+            item.max = Number.isInteger(m) ? Math.min(99, Math.max(1, m)) : d.max;
+        }
+        out[key] = item;
+    }
+    return out;
+}
+function getLocations() { return normalizeLocations(settingsData && settingsData.locations); }
+
 app.use('/api/', async (req, res, next) => { req._t0 = Date.now(); await initPromise; next(); });
 app.use('/api/menu', need('menu'));
-app.use('/api/order', needWithin(2000, 'menu', 'orders'));
+app.use('/api/order', needWithin(2000, 'menu', 'orders', 'settings'));
+app.use('/api/locations', need('settings'));
 app.use('/api/admin/menu', needStrict('menu'));
 app.use('/api/admin/categories', needStrict('menu'));
 app.use('/api/admin/orders', needStrict('orders'));
 app.use('/api/admin/password', needStrict('settings'));
+app.use('/api/admin/locations', needStrict('settings'));
 app.use('/api/admin', need('settings'));
 
 // ============================================
@@ -574,7 +606,7 @@ function buildOrderMessage(order) {
 
     text += `\n━━━━━━━━━━━━━━━━━━\n`;
     text += `🧾 Mahsulotlar: ${formatPrice(order.totalAmount)}\n`;
-    text += order.selfService ? `📊 Xizmat haqi: yo'q (o'zi xizmat)\n` : `📊 Xizmat haqi (8%): ${formatPrice(order.serviceFee)}\n`;
+    text += (order.selfService && !order.serviceFee) ? `📊 Xizmat haqi: yo'q (o'zi xizmat)\n` : `📊 Xizmat haqi (8%): ${formatPrice(order.serviceFee)}\n`;
     text += `💳 <b>Jami to'lov: ${formatPrice(order.finalTotal)}</b>\n`;
     text += `━━━━━━━━━━━━━━━━━━\n`;
 
@@ -630,16 +662,26 @@ app.post('/api/order', async (req, res) => {
             lines.push(result.line);
         }
 
-        // Divan: faqat 1, 2, 3 yoki 4
-        if (divanNumber !== undefined && divanNumber !== null && divanNumber !== '' && !/^[1-4]$/.test(String(divanNumber).trim())) {
-            return res.status(400).json({ success: false, error: 'Divan raqami 1 dan 4 gacha bo\'lishi kerak' });
-        }
+        // Joylashuvni admin sozlamalari bo'yicha tekshirish
+        const LOC = getLocations();
+        const selfService = body.selfService === true;
+        const locError = (() => {
+            if (selfService) return LOC.self.enabled ? null : "O'zi xizmat hozir mavjud emas";
+            for (const [key, val] of [['stol', tableNumber], ['kabina', kabinaNumber], ['tabcha', tabchaNumber], ['divan', divanNumber]]) {
+                if (val === undefined || val === null || val === '') continue;
+                const cfg = LOC[key];
+                if (!cfg.enabled) return `${cfg.label} hozir mavjud emas`;
+                const n = String(val).trim();
+                if (!/^\d{1,2}$/.test(n) || Number(n) < 1 || Number(n) > cfg.max) return `${cfg.label} raqami 1 dan ${cfg.max} gacha bo'lishi kerak`;
+            }
+            return null;
+        })();
+        if (locError) return res.status(400).json({ success: false, error: locError });
 
         const clean = (v, n = 80) => (v === undefined || v === null || v === '') ? null : String(v).trim().slice(0, n);
         const totalAmount = lines.reduce((sum, l) => sum + l.lineTotal, 0);
-        // O'zi xizmat qilsa (olib ketish) — 8% xizmat haqi qo'shilmaydi
-        const selfService = body.selfService === true;
-        const serviceFee = selfService ? 0 : calcServiceFee(totalAmount);
+        // O'zi xizmat qilsa (admin sozlamasiga qarab) xizmat haqi qo'shilmaydi
+        const serviceFee = (selfService && LOC.self.noFee) ? 0 : calcServiceFee(totalAmount);
         const finalTotal = totalAmount + serviceFee;
 
         // Takroriy yuborishdan himoya (mijoz qayta bosganda / tarmoq uzilib qayta urinsa)
@@ -747,6 +789,27 @@ app.get('/api/debug', requireAdmin, (req, res) => {
 });
 
 // Saqlash bazasi (KV/Redis) holatini tekshirish (admin): yozib-o'qib ko'radi va sababini tushuntiradi
+// Joylashuv sozlamalari: mijoz saytiga ochiq (faqat shu bo'lim, parol xeshi chiqmaydi)
+app.get('/api/locations', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(getLocations());
+});
+app.get('/api/admin/locations', requireAdmin, (req, res) => res.json(getLocations()));
+app.put('/api/admin/locations', requireAdmin, asyncHandler(async (req, res) => {
+    const locations = normalizeLocations(req.body);
+    if (!Object.values(locations).some(l => l.enabled)) {
+        return res.status(400).json({ error: "Kamida bitta joylashuv turi yoqilgan bo'lishi kerak" });
+    }
+    const next = { ...settingsData, locations };
+    let persisted = false;
+    try { persisted = await storage.saveSettings(next); } catch (e) { console.error('Joylashuvni saqlash xatosi:', e.message); }
+    if (!persisted) {
+        return res.status(500).json({ error: "Saqlab bo'lmadi (Vercel'da doimiy saqlash uchun KV/Redis ulang)." });
+    }
+    settingsData = next;
+    res.json({ success: true, locations });
+}));
+
 app.get('/api/admin/kv-status', requireAdmin, asyncHandler(async (req, res) => {
     const ping = await storage.kvPing();
     res.json({

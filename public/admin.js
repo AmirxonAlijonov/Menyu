@@ -379,6 +379,9 @@ function showPage(pageName) {
         case 'orders':
             loadOrdersPage();
             break;
+        case 'locations':
+            loadLocationsPage();
+            break;
         case 'settings':
             loadPasswordInfo();
             break;
@@ -1019,3 +1022,62 @@ document.addEventListener('DOMContentLoaded', async () => {
         adminPanel.style.display = 'none';
     }
 });
+
+
+// ============================================
+// JOYLASHUV SOZLAMALARI
+// ============================================
+const LOC_META = {
+    stol:   { icon: '🍽️', hint: 'Zaldagi stollar' },
+    kabina: { icon: '🚪', hint: 'Alohida kabinalar' },
+    tabcha: { icon: '🛏️', hint: 'Tabchan (karavot)lar' },
+    divan:  { icon: '🛋️', hint: 'Divanlar' },
+    self:   { icon: '🚶', hint: 'Mijoz o\'zi xizmat qiladi / olib ketadi' }
+};
+
+async function loadLocationsPage() {
+    const box = document.getElementById('locRows');
+    try {
+        const cfg = await apiRequest('/api/admin/locations');
+        box.innerHTML = Object.keys(LOC_META).map(key => {
+            const c = cfg[key] || {};
+            const m = LOC_META[key];
+            const extra = key === 'self'
+                ? `<label style="display:flex; align-items:center; gap:8px; margin:0;"><input type="checkbox" id="loc_nofee_self" ${c.noFee !== false ? 'checked' : ''}> Xizmat haqi (8%) olinmasin</label>`
+                : `<label style="display:flex; align-items:center; gap:8px; margin:0;">Joylar soni: <input type="number" id="loc_max_${key}" min="1" max="99" value="${esc(c.max)}" style="width:90px;"></label>`;
+            return `<div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding:14px 16px; border:1px solid var(--border, #e5e7eb); border-radius:12px;">
+                <label style="display:flex; align-items:center; gap:10px; margin:0; min-width:150px; font-weight:600;">
+                    <input type="checkbox" id="loc_enabled_${key}" ${c.enabled ? 'checked' : ''}> ${m.icon} ${esc(m.hint)}
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; margin:0; flex:1; min-width:200px;">Nomi:
+                    <input type="text" id="loc_label_${key}" maxlength="40" value="${esc(c.label)}" style="flex:1;">
+                </label>
+                ${extra}
+            </div>`;
+        }).join('');
+    } catch (e) {
+        box.textContent = '';
+        showToast('❌ ' + e.message, 'error');
+    }
+}
+
+async function saveLocations() {
+    const payload = {};
+    for (const key of Object.keys(LOC_META)) {
+        const item = {
+            enabled: document.getElementById('loc_enabled_' + key).checked,
+            label: document.getElementById('loc_label_' + key).value.trim()
+        };
+        if (key === 'self') item.noFee = document.getElementById('loc_nofee_self').checked;
+        else item.max = parseInt(document.getElementById('loc_max_' + key).value, 10);
+        payload[key] = item;
+    }
+    if (!Object.values(payload).some(p => p.enabled)) { showToast('Kamida bitta joylashuv turi yoqilgan bo\'lsin', 'error'); return; }
+    try {
+        await apiRequest('/api/admin/locations', { method: 'PUT', body: JSON.stringify(payload) });
+        showToast('✅ Joylashuv sozlamalari saqlandi!');
+        loadLocationsPage();
+    } catch (e) {
+        showToast('❌ ' + e.message, 'error');
+    }
+}

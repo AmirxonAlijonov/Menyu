@@ -67,9 +67,10 @@
                 <h2 class="hero-title">Eng mazali taomlar — bir necha bosishda</h2>
                 <p class="hero-sub">Taomni tanlang, savatga qo'shing — buyurtma to'g'ridan-to'g'ri oshxonaga boradi.</p>
                 <div class="hero-chips">
-                    <span>📍 Stol, kabina yoki o'zi olib ketish</span>
+                    <span id="heroLocChip">📍 Joylashuvni tanlang yoki o'zingiz xizmat qiling</span>
                     <span>🛒 Savatda narx oldindan ko'rinadi</span>
                 </div>
+                <button type="button" class="hero-loc" onclick="openLocationModal()">📍 <span id="heroLocText">Joyni tanlang</span><b>O'zgartirish</b></button>
                 <a class="hero-cta" href="#categoryGrid"
                     onclick="document.getElementById('menuSections').scrollIntoView({behavior:'smooth',block:'start'});return false;">Menyuni ko'rish ↓</a>
             </section>
@@ -138,32 +139,19 @@
         </div>
     </div>
     <div class="fullscreen-modal" id="tableSelectModal" style="display: none;">
-        <div class="modal-content">
-            <h2 style="text-align: center; margin-bottom: 20px;">📍 Joylashuvni tanlang</h2>
-            <div class="table-select">
-                <label>Joyni tanlang:</label>
-                <select id="tableTypeInitial" onchange="toggleTableInputInitial()">
-                    <option value="stol">Stol (1-18)</option>
-                    <option value="kabina">Kabina (1-3)</option>
-                    <option value="tabcha">Tabchan (karavot) (1-3)</option>
-                    <option value="divan">Divan (1-4)</option>
-                    <option value="self">O'zi xizmat (olib ketish) — xizmat haqi yo'q</option>
-                </select>
+        <div class="modal-content loc-modal">
+            <button class="close-btn" id="locCloseBtn" onclick="closeLocationModal()" style="display:none">&times;</button>
+            <h2 class="loc-title">📍 Joylashuvni tanlang</h2>
+            <p class="loc-sub">Qayerda o'tirganingizni tanlang yoki o'zingiz xizmat qiling.</p>
+            <div class="loc-options" id="locOptions"></div>
+            <div class="loc-number" id="locNumberBox" style="display:none">
+                <label id="locNumberLabel" for="locNumber"></label>
+                <input type="number" id="locNumber" inputmode="numeric" min="1" oninput="syncLocNumber()">
+                <div class="loc-numbers" id="locNumbers"></div>
             </div>
-            <div id="stolInputContainerInitial">
-                <input type="number" id="tableNumberInitial" placeholder="Stol raqami (1-18)" min="1" max="18">
-            </div>
-            <div id="kabineInputContainerInitial" style="display: none;">
-                <input type="number" id="kabineNumberInitial" placeholder="Kabina raqami (1-3)" min="1" max="3">
-            </div>
-            <div id="tabchaInputContainerInitial" style="display: none;">
-                <input type="number" id="tabchaNumberInitial" placeholder="Tabchan raqami (1-3)" min="1" max="3">
-            </div>
-            <div id="divanInputContainerInitial" style="display: none;">
-                <input type="number" id="divanNumberInitial" placeholder="Divan raqami (1-4)" min="1" max="4" step="1">
-            </div>
-            <button class="location-btn" onclick="saveInitialLocation()"
-                style="margin-top: 20px; width: 100%;">Saqlash</button>
+            <p class="loc-note" id="locNote"></p>
+            <p class="loc-error" id="locError"></p>
+            <button class="location-btn" id="locSaveBtn" onclick="saveInitialLocation()">Saqlash</button>
         </div>
     </div>
     <div class="cart-btn" id="cartBtn" onclick="toggleCart()">
@@ -182,6 +170,7 @@
                 <h2>🛒 Savatingiz</h2>
                 <button class="clear-btn" onclick="clearCart()">Tozalash</button>
             </div>
+            <button type="button" class="cart-loc" onclick="changeLocationFromCart()">📍 <span id="cartLocText">Joyni tanlang</span><b>O'zgartirish</b></button>
             <div class="cart-items" id="cartItems">
             </div>
             <div class="cart-total" id="cartTotalContainer" style="display: none;">
@@ -204,7 +193,7 @@
             instagram: 'https://www.instagram.com/alsafar_gijduvon/'
         };
     </script>
-    <script src="index.js?v=18"></script>
+    <script src="index.js?v=19"></script>
     <script>
         // Set decoding="async" on all images for better performance
         document.addEventListener('DOMContentLoaded', function () {

@@ -444,6 +444,22 @@
         }
 
         /* Tabs */
+        /* Joylashuv sahifasi */
+        #locRows input[type="text"],
+        #locRows input[type="number"] {
+            padding: 10px 14px;
+            background: var(--input-bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+        }
+        #locRows input[type="text"]:focus,
+        #locRows input[type="number"]:focus { outline: none; border-color: var(--accent); }
+        #locRows input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+        #locationsPage .btn { width: auto; }
+
         .tabs {
             display: flex;
             gap: 4px;
@@ -624,6 +640,7 @@
                 <li><a href="#" class="nav-link active" data-page="dashboard"><span class="icon">📊</span> Dashboard</a></li>
                 <li><a href="#" class="nav-link" data-page="menu"><span class="icon">🍽️</span> Menyu boshqaruvi</a></li>
                 <li><a href="#" class="nav-link" data-page="categories"><span class="icon">📁</span> Kategoriyalar</a></li>
+                <li><a href="#" class="nav-link" data-page="locations"><span class="icon">📍</span> Joylashuv</a></li>
                 <li><a href="#" class="nav-link" data-page="orders"><span class="icon">📦</span> Buyurtmalar</a></li>
                 <li><a href="#" class="nav-link" data-page="settings"><span class="icon">⚙️</span> Sozlamalar</a></li>
             </ul>
@@ -733,6 +750,27 @@
             </div>
 
             <!-- Orders Page -->
+            <div class="page-content hidden" id="locationsPage">
+                <div class="page-header">
+                    <h1>📍 Joylashuv</h1>
+                </div>
+                <div class="card">
+                    <p style="color: var(--text-secondary); margin-bottom: 18px; line-height: 1.6;">
+                        Mijoz buyurtma berishda tanlaydigan joylashuv turlarini shu yerdan boshqaring: yoqish/o'chirish,
+                        nomini o'zgartirish va nechta joy borligini (masalan, stollar soni) belgilash.
+                        "O'zi xizmat" yoqilganda mijoz olib ketadi va xizmat haqi olinmasligini ham tanlashingiz mumkin.
+                    </p>
+                    <div id="locRows" style="display:grid; gap:12px;">Yuklanmoqda...</div>
+                    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:20px;">
+                        <button type="button" class="btn btn-primary" onclick="saveLocations()">💾 Saqlash</button>
+                        <button type="button" class="btn btn-secondary" onclick="loadLocationsPage()">↩️ Bekor qilish</button>
+                    </div>
+                    <p style="color: var(--text-secondary); font-size: 13px; margin-top: 14px;">
+                        O'zgarish saqlangach mijozlar saytida darhol yangi sozlama ishlaydi (sahifani yangilaganda).
+                    </p>
+                </div>
+            </div>
+
             <div class="page-content hidden" id="ordersPage">
                 <div class="page-header">
                     <h1>Buyurtmalar</h1>

@@ -1141,6 +1141,151 @@ modal.addEventListener('click', (e) => {
 
 
 
+// ==================== JOYLASHUV (admin paneldan boshqariladi) ====================
+const DEFAULT_LOCATIONS = {
+    stol:   { enabled: true, label: 'Stol', max: 18 },
+    kabina: { enabled: true, label: 'Kabina', max: 3 },
+    tabcha: { enabled: true, label: 'Tabchan (karavot)', max: 3 },
+    divan:  { enabled: true, label: 'Divan', max: 4 },
+    self:   { enabled: true, label: "O'zi xizmat (olib ketish)", noFee: true }
+};
+const LOC_ICONS = { stol: '🍽️', kabina: '🚪', tabcha: '🛏️', divan: '🛋️', self: '🚶' };
+const LOC_PREFIX = { stol: 'Stol raqami: ', kabina: 'Kabina raqami: ', tabcha: 'Tabchan raqami: ', divan: 'Divan raqami: ' };
+let locationConfig = DEFAULT_LOCATIONS;
+let selectedLocType = null;
+
+function selfNoFee() { return isSelfService() && locationConfig.self && locationConfig.self.noFee !== false; }
+
+async function loadLocationConfig() {
+    try {
+        const r = await fetch(getApiUrl() + '/api/locations', { cache: 'no-store' });
+        if (r.ok) {
+            const d = await r.json();
+            if (d && d.stol && d.self) locationConfig = d;
+        }
+    } catch (e) { console.warn('Joylashuv sozlamalari yuklanmadi, standart qiymatlar ishlatiladi'); }
+    // Admin ilgari tanlangan turni o'chirgan bo'lsa, tanlov bekor qilinadi
+    const cur = currentLocationKey();
+    if (cur && !locationConfig[cur].enabled) userLocation.address = '';
+    updateLocationChips();
+}
+
+function currentLocationKey() {
+    if (!userLocation.address) return null;
+    if (isSelfService()) return 'self';
+    return Object.keys(LOC_PREFIX).find(k => userLocation.address.startsWith(LOC_PREFIX[k])) || null;
+}
+
+function describeLocation() {
+    const key = currentLocationKey();
+    if (!key) return 'Joyni tanlang';
+    if (key === 'self') return locationConfig.self.label;
+    return locationConfig[key].label + ' ' + userLocation.address.slice(LOC_PREFIX[key].length);
+}
+
+function updateLocationChips() {
+    const t = describeLocation();
+    ['heroLocText', 'cartLocText'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = t; });
+    const chip = document.getElementById('heroLocChip');
+    if (chip) chip.textContent = locationConfig.self.enabled ? "📍 Joylashuvni tanlang yoki o'zingiz xizmat qiling" : '📍 Joylashuvni tanlang';
+    document.querySelectorAll('.hero-loc, .cart-loc').forEach(b => b.classList.toggle('is-set', !!userLocation.address));
+}
+
+function renderLocationOptions() {
+    const box = document.getElementById('locOptions');
+    if (!box) return;
+    const keys = Object.keys(locationConfig).filter(k => locationConfig[k].enabled);
+    box.innerHTML = keys.map(k => {
+        const c = locationConfig[k];
+        const sub = k === 'self' ? (c.noFee !== false ? "Xizmat haqi yo'q" : 'Olib ketish') : '1–' + c.max;
+        return '<button type="button" class="loc-tile" data-key="' + k + '" onclick="selectLocType(\'' + k + '\')">' +
+            '<span class="loc-ico">' + LOC_ICONS[k] + '</span><span class="loc-name">' + escapeHtml(c.label) + '</span><small>' + escapeHtml(sub) + '</small></button>';
+    }).join('');
+}
+
+function selectLocType(key) {
+    selectedLocType = key;
+    document.querySelectorAll('#locOptions .loc-tile').forEach(t => t.classList.toggle('active', t.dataset.key === key));
+    document.getElementById('locError').textContent = '';
+    const numBox = document.getElementById('locNumberBox');
+    const note = document.getElementById('locNote');
+    const c = locationConfig[key];
+    if (key === 'self') {
+        numBox.style.display = 'none';
+        note.textContent = c.noFee !== false ? "O'zingiz xizmat qilsangiz, xizmat haqi (8%) olinmaydi." : "Buyurtmani o'zingiz olib ketasiz.";
+        return;
+    }
+    note.textContent = '';
+    numBox.style.display = 'block';
+    document.getElementById('locNumberLabel').textContent = c.label + ' raqami (1–' + c.max + ')';
+    const input = document.getElementById('locNumber');
+    input.max = c.max;
+    input.value = '';
+    const nums = document.getElementById('locNumbers');
+    nums.innerHTML = c.max <= 30
+        ? Array.from({ length: c.max }, (_, i) => '<button type="button" class="loc-num" data-n="' + (i + 1) + '" onclick="pickLocNumber(' + (i + 1) + ')">' + (i + 1) + '</button>').join('')
+        : '';
+    // Shu turdagi joy avval tanlangan bo'lsa, raqamni oldindan to'ldiramiz
+    if (currentLocationKey() === key) pickLocNumber(parseInt(userLocation.address.slice(LOC_PREFIX[key].length), 10));
+}
+
+function pickLocNumber(n) {
+    if (!n) return;
+    document.getElementById('locNumber').value = n;
+    syncLocNumber();
+}
+function syncLocNumber() {
+    const v = String(document.getElementById('locNumber').value).trim();
+    document.querySelectorAll('#locNumbers .loc-num').forEach(b => b.classList.toggle('active', b.dataset.n === v));
+    document.getElementById('locError').textContent = '';
+}
+
+function openLocationModal() {
+    const modal = document.getElementById('tableSelectModal');
+    if (!modal) return;
+    renderLocationOptions();
+    document.getElementById('locCloseBtn').style.display = userLocation.address ? 'block' : 'none';
+    document.getElementById('locNumberBox').style.display = 'none';
+    document.getElementById('locNote').textContent = '';
+    document.getElementById('locError').textContent = '';
+    selectedLocType = null;
+    const cur = currentLocationKey();
+    if (cur && locationConfig[cur].enabled) selectLocType(cur);
+    modal.style.display = 'flex';
+}
+
+function closeLocationModal() {
+    const modal = document.getElementById('tableSelectModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function changeLocationFromCart() {
+    closeCart();
+    openLocationModal();
+}
+
+function saveInitialLocation() {
+    const err = document.getElementById('locError');
+    const key = selectedLocType;
+    if (!key || !locationConfig[key] || !locationConfig[key].enabled) { err.textContent = 'Iltimos, joylashuvni tanlang.'; return; }
+    if (key === 'self') {
+        userLocation.address = SELF_SERVICE;
+    } else {
+        const c = locationConfig[key];
+        const n = String(document.getElementById('locNumber').value).trim();
+        if (!/^\d{1,2}$/.test(n) || Number(n) < 1 || Number(n) > c.max) {
+            err.textContent = c.label + ' raqamini 1 dan ' + c.max + ' gacha kiriting.';
+            return;
+        }
+        userLocation.address = LOC_PREFIX[key] + n;
+    }
+    userLocation.deliveryAvailable = false;
+    closeLocationModal();
+    showNotification('📍 ' + describeLocation() + ' tanlandi!');
+    updateLocationChips();
+    renderCartItems();
+}
+
 // Lokatsiyani saqlash
 function saveLocation() {
     localStorage.setItem('userLocation', JSON.stringify(userLocation));
@@ -1266,15 +1411,15 @@ function renderCartItems() {
         </div>`;
     }).join('');
     // 8% yetkazib berish haqi (500 dan katta qoldiq yuqoriga, kichik pastga)
-    const rawDeliveryFee = isSelfService() ? 0 : total * 0.08;
+    const rawDeliveryFee = selfNoFee() ? 0 : total * 0.08;
     const remainder = rawDeliveryFee % 1000;
     const deliveryFee = remainder >= 500 ? Math.ceil(rawDeliveryFee / 1000) * 1000 : Math.floor(rawDeliveryFee / 1000) * 1000;
     const grandTotal = total + deliveryFee;
     totalContainer.style.display = 'block';
     if (subtotalElement) subtotalElement.textContent = formatPrice(total);
-    if (deliveryFeeElement) deliveryFeeElement.textContent = isSelfService() ? "yo'q (o'zi xizmat)" : formatPrice(deliveryFee);
+    if (deliveryFeeElement) deliveryFeeElement.textContent = selfNoFee() ? "yo'q (o'zi xizmat)" : formatPrice(deliveryFee);
     const feeNote = document.getElementById('cartFeeNote');
-    if (feeNote) feeNote.textContent = isSelfService() ? '' : '(8%)';
+    if (feeNote) feeNote.textContent = selfNoFee() ? '' : '(8%)';
     totalElement.textContent = formatPrice(grandTotal);
 }
 
@@ -1430,12 +1575,8 @@ function checkout() {
     }
 
     // Agar location tanlanmagan bo'lsa, initial modalni ko'rsatish
-    const tableSelectModal = document.getElementById('tableSelectModal');
-    if (tableSelectModal) {
-        tableSelectModal.style.display = 'flex';
-        toggleTableInputInitial();
-        closeCart();
-    }
+    closeCart();
+    openLocationModal();
 }
 
 // Savatdagi BARCHA mahsulotlar bitta buyurtmada yuboriladi
@@ -1481,96 +1622,9 @@ async function processOrder(locationInfo, deliveryType) {
 }
 
 // ==================== INITIAL LOCATION SELECTION ====================
-// Initial location modal - toggle input fields based on table type
-function toggleTableInputInitial() {
-    const tableType = document.getElementById('tableTypeInitial').value;
-    const stolContainer = document.getElementById('stolInputContainerInitial');
-    const kabinaContainer = document.getElementById('kabineInputContainerInitial');
-    const tabchaContainer = document.getElementById('tabchaInputContainerInitial');
-    const divanContainer = document.getElementById('divanInputContainerInitial');
 
-    // Hide all first
-    if (stolContainer) stolContainer.style.display = 'none';
-    if (kabinaContainer) kabinaContainer.style.display = 'none';
-    if (tabchaContainer) tabchaContainer.style.display = 'none';
-    if (divanContainer) divanContainer.style.display = 'none';
 
-    // Show selected
-    if (tableType === 'stol' && stolContainer) {
-        stolContainer.style.display = 'flex';
-    } else if (tableType === 'kabina' && kabinaContainer) {
-        kabinaContainer.style.display = 'flex';
-    } else if (tableType === 'tabcha' && tabchaContainer) {
-        tabchaContainer.style.display = 'flex';
-    } else if (tableType === 'divan' && divanContainer) {
-        divanContainer.style.display = 'flex';
-    }
-}
 
-// Save initial location selection
-function saveInitialLocation() {
-    const tableType = document.getElementById('tableTypeInitial').value;
-    let locationNumber = null;
-
-    if (tableType === 'stol') {
-        locationNumber = document.getElementById('tableNumberInitial').value;
-        if (!locationNumber || locationNumber < 1 || locationNumber > 18) {
-            alert('Iltimos, stol raqamini 1 dan 18 gacha bo\'lgan son kiriting!');
-            return;
-        }
-        userLocation.address = 'Stol raqami: ' + locationNumber;
-        userLocation.deliveryAvailable = false;
-
-        // Hide modal and show notification
-        document.getElementById('tableSelectModal').style.display = 'none';
-        showNotification('📍 ' + userLocation.address + ' tanlandi!');
-        console.log('Location saved:', userLocation);
-    } else if (tableType === 'kabina') {
-        locationNumber = document.getElementById('kabineNumberInitial').value;
-        if (!locationNumber || locationNumber < 1 || locationNumber > 3) {
-            alert('Iltimos, kabina raqamini 1 dan 3 gacha bo\'lgan son kiriting!');
-            return;
-        }
-        userLocation.address = 'Kabina raqami: ' + locationNumber;
-        userLocation.deliveryAvailable = false;
-
-        // Hide modal and show notification
-        document.getElementById('tableSelectModal').style.display = 'none';
-        showNotification('📍 ' + userLocation.address + ' tanlandi!');
-        console.log('Location saved:', userLocation);
-    } else if (tableType === 'tabcha') {
-        locationNumber = document.getElementById('tabchaNumberInitial').value;
-        if (!locationNumber || locationNumber < 1 || locationNumber > 3) {
-            alert('Iltimos, tabchan raqamini 1 dan 3 gacha bo\'lgan son kiriting!');
-            return;
-        }
-        userLocation.address = 'Tabchan raqami: ' + locationNumber;
-        userLocation.deliveryAvailable = false;
-
-        // Hide modal and show notification
-        document.getElementById('tableSelectModal').style.display = 'none';
-        showNotification('📍 ' + userLocation.address + ' tanlandi!');
-        console.log('Location saved:', userLocation);
-    } else if (tableType === 'divan') {
-        // Divan: 1, 2, 3 yoki 4 (chegara raqamlari ham o'tadi); kasr va boshqa qiymatlar rad etiladi
-        locationNumber = String(document.getElementById('divanNumberInitial').value).trim();
-        if (!/^[1-4]$/.test(locationNumber)) {
-            alert('Iltimos, divan raqamini 1 dan 4 gacha bo\'lgan butun son kiriting!');
-            return;
-        }
-        userLocation.address = 'Divan raqami: ' + locationNumber;
-        userLocation.deliveryAvailable = false;
-
-        document.getElementById('tableSelectModal').style.display = 'none';
-        showNotification('📍 ' + userLocation.address + ' tanlandi!');
-    } else if (tableType === 'self') {
-        userLocation.address = SELF_SERVICE;
-        userLocation.deliveryAvailable = false;
-        document.getElementById('tableSelectModal').style.display = 'none';
-        showNotification("🚶 O'zi xizmat tanlandi — xizmat haqi yo'q");
-    }
-    renderCartItems();
-}
 
 // Xabar ko'rsatish
 function showNotification(message) {
@@ -1602,15 +1656,10 @@ document.addEventListener('DOMContentLoaded', () => {
     renderFooter();
     updateCartBar();
 
-    // Show initial location selection modal if location not set
-    if (!userLocation.address) {
-        const locationModal = document.getElementById('tableSelectModal');
-        if (locationModal) {
-            locationModal.style.display = 'flex';
-            // Initialize toggle
-            toggleTableInputInitial();
-        }
-    }
+    // Joylashuv sozlamalarini (admin paneldan) yuklab, tanlanmagan bo'lsa oynani ochamiz
+    loadLocationConfig().then(() => {
+        if (!userLocation.address) openLocationModal();
+    });
 
     // Service Worker ro'yhatga olish (PWA uchun)
     if ('serviceWorker' in navigator) {
