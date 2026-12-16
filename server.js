@@ -99,6 +99,7 @@ app.use((req, res, next) => {
 // MA'LUMOTLARNI YUKLASH (Vercel KV + fayl fallback)
 // ============================================
 const storage = require('./storage');
+const phoneUtil = require('./phone');
 
 // ---- Menyu ma'lumotlarini izchil holatga keltirish ----
 // Narx matni (price) mijoz ko'radigan asosiy qiymat. Undan priceValue va og'irlik narxi (pricePerGram)
@@ -614,7 +615,13 @@ function buildOrderMessage(order) {
     else if (order.tabchaNumber) text += `🛏️ Tabchan raqami: <b>${e(order.tabchaNumber)}</b>\n`;
     else if (order.kabinaNumber) text += `🚪 Kabina raqami: <b>${e(order.kabinaNumber)}</b>\n`;
     else if (order.tableNumber) text += `🪑 Stol raqami: <b>${e(order.tableNumber)}</b>\n`;
-    else if (order.selfService) text += `🚶 <b>O'zi xizmat (olib ketadi)</b>\n`;
+    else if (order.selfService) {
+        text += `🚶 <b>O'zi xizmat (olib ketadi)</b>\n`;
+        if (order.phone) {
+            text += `📞 Telefon: <b>${e(phoneUtil.formatPhone(order.phone))}</b>\n`;
+            text += `🔑 Buyurtmani olib ketishda mijoz shu raqamni aytadi\n`;
+        }
+    }
     else if (order.address) text += `📍 Manzil: ${e(order.address)}\n`;
 
     if (order.comment) text += `💬 Izoh: ${e(order.comment)}\n`;
@@ -665,8 +672,14 @@ app.post('/api/order', async (req, res) => {
         // Joylashuvni admin sozlamalari bo'yicha tekshirish
         const LOC = getLocations();
         const selfService = body.selfService === true;
+        // Olib ketadigan mijozning telefon raqami: buyurtmani topshirishda mijoz shu raqamni aytadi
+        const phone = selfService ? phoneUtil.normalizePhone(body.phone) : null;
         const locError = (() => {
-            if (selfService) return LOC.self.enabled ? null : "O'zi xizmat hozir mavjud emas";
+            if (selfService) {
+                if (!LOC.self.enabled) return "O'zi xizmat hozir mavjud emas";
+                if (!phone) return "Olib ketish uchun telefon raqamingizni kiriting (+998 XX XXX XX XX)";
+                return null;
+            }
             for (const [key, val] of [['stol', tableNumber], ['kabina', kabinaNumber], ['tabcha', tabchaNumber], ['divan', divanNumber]]) {
                 if (val === undefined || val === null || val === '') continue;
                 const cfg = LOC[key];
@@ -707,6 +720,7 @@ app.post('/api/order', async (req, res) => {
                 divanNumber: clean(divanNumber),
                 address: clean(address, 200),
                 selfService,
+                phone,
                 comment: clean(body.comment, 200),
                 totalAmount,
                 serviceFee,

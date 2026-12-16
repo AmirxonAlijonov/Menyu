@@ -939,7 +939,7 @@ function newClientOrderId() {
 
 function parseLocationFields(locationInfo) {
     const out = { tableNumber: null, kabinaNumber: null, tabchaNumber: null, divanNumber: null, address: null, selfService: false };
-    if (locationInfo === SELF_SERVICE) { out.selfService = true; return out; }
+    if (locationInfo === SELF_SERVICE) { out.selfService = true; out.phone = userLocation.phone || null; return out; }
     if (locationInfo.includes('Stol raqami:')) out.tableNumber = locationInfo.replace('Stol raqami:', '').trim();
     else if (locationInfo.includes('Kabina raqami:')) out.kabinaNumber = locationInfo.replace('Kabina raqami:', '').trim();
     else if (locationInfo.includes('Tabchan raqami:')) out.tabchaNumber = locationInfo.replace('Tabchan raqami:', '').trim();
@@ -1021,7 +1021,7 @@ async function submitOrder() {
         closeFullscreen();
         const where = loc.divanNumber ? 'Divan: ' + loc.divanNumber : loc.tabchaNumber ? 'Tabchan: ' + loc.tabchaNumber : loc.kabinaNumber ? 'Kabina: ' + loc.kabinaNumber
             : loc.tableNumber ? 'Stol: ' + loc.tableNumber : loc.selfService ? "O'zi xizmat (olib ketish)" : 'Manzil: ' + loc.address;
-        showToast('✅ Buyurtmangiz qabul qilindi!', `🎉 Buyurtmangiz muvaffaqiyatli yuborildi!\n\n📦 Mahsulot: ${name}\n📊 Miqdor: ${sel.quantity}\n💰 Mahsulot narxi: ${fmtNum(total)} so'm\n📍 ${where}\n\n✨ Rahmat!`, '#27ae60', '🎉');
+        showToast('✅ Buyurtmangiz qabul qilindi!', `🎉 Buyurtmangiz muvaffaqiyatli yuborildi!\n\n📦 Mahsulot: ${name}\n📊 Miqdor: ${sel.quantity}\n💰 Mahsulot narxi: ${fmtNum(total)} so'm\n📍 ${where}${pickupPhoneNote(loc)}\n\n✨ Rahmat!`, '#27ae60', '🎉');
     } else if (result.network) {
         saveOrderToQueue(orderData);
         directOrderClientId = null;
@@ -1202,6 +1202,33 @@ async function loadLocationConfig() {
     updateLocationChips();
 }
 
+// ---- Telefon raqami (o'zi olib ketish uchun) ----
+const PHONE_KEY = 'alsafar_phone';
+function fmtPhoneDigits(d) {
+    d = String(d || '').replace(/\D/g, '').slice(0, 9);
+    return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ');
+}
+function phoneDigitsOnly() {
+    let d = String(document.getElementById('locPhone').value || '').replace(/\D/g, '');
+    if (d.length > 9 && d.startsWith('998')) d = d.slice(3);   // +998... qo'yib yuborilsa
+    return d.slice(0, 9);
+}
+function formatLocPhone() {
+    const input = document.getElementById('locPhone');
+    input.value = fmtPhoneDigits(phoneDigitsOnly());
+    document.getElementById('locError').textContent = '';
+}
+function savedPhoneDigits() {
+    if (userLocation.phone) return userLocation.phone.slice(3);
+    try { const v = localStorage.getItem(PHONE_KEY); return /^998\d{9}$/.test(v || '') ? v.slice(3) : ''; } catch (e) { return ''; }
+}
+// Buyurtma qabul qilingandan keyin mijozga eslatma matni
+function pickupPhoneNote(loc) {
+    return (loc && loc.selfService && loc.phone)
+        ? "\n\n📞 Buyurtmani olishga kelganingizda shu raqamni ayting: +998 " + fmtPhoneDigits(String(loc.phone).slice(3))
+        : '';
+}
+
 function currentLocationKey() {
     if (!userLocation.address) return null;
     if (isSelfService()) return 'self';
@@ -1211,7 +1238,7 @@ function currentLocationKey() {
 function describeLocation() {
     const key = currentLocationKey();
     if (!key) return 'Joyni tanlang';
-    if (key === 'self') return locationConfig.self.label;
+    if (key === 'self') return locationConfig.self.label + (userLocation.phone ? ' · +998 ' + fmtPhoneDigits(userLocation.phone.slice(3)) : '');
     return locationConfig[key].label + ' ' + userLocation.address.slice(LOC_PREFIX[key].length);
 }
 
@@ -1242,7 +1269,12 @@ function selectLocType(key) {
     const numBox = document.getElementById('locNumberBox');
     const note = document.getElementById('locNote');
     const c = locationConfig[key];
+    const phoneBox = document.getElementById('locPhoneBox');
+    if (phoneBox) phoneBox.style.display = key === 'self' ? 'block' : 'none';
     if (key === 'self') {
+        const pi = document.getElementById('locPhone');
+        if (!pi.value) pi.value = fmtPhoneDigits(savedPhoneDigits());
+        document.getElementById('locPhoneHint').textContent = "Buyurtmani olishga kelganingizda shu raqamni ayting: buyurtma shu raqam bo'yicha topshiriladi.";
         numBox.style.display = 'none';
         note.textContent = c.noFee !== false ? "Buyurtmani olib ketishni unutmang." : "Buyurtmani o'zingiz olib ketasiz.";
         return;
@@ -1279,6 +1311,7 @@ function openLocationModal() {
     renderLocationOptions();
     document.getElementById('locCloseBtn').style.display = userLocation.address ? 'block' : 'none';
     document.getElementById('locNumberBox').style.display = 'none';
+    const pb = document.getElementById('locPhoneBox'); if (pb) pb.style.display = 'none';
     document.getElementById('locNote').textContent = '';
     document.getElementById('locError').textContent = '';
     selectedLocType = null;
@@ -1302,8 +1335,13 @@ function saveInitialLocation() {
     const key = selectedLocType;
     if (!key || !locationConfig[key] || !locationConfig[key].enabled) { err.textContent = 'Iltimos, joylashuvni tanlang.'; return; }
     if (key === 'self') {
+        const digits = phoneDigitsOnly();
+        if (digits.length !== 9) { err.textContent = "Telefon raqamini to'liq kiriting (9 ta raqam, masalan 90 123 45 67)."; return; }
         userLocation.address = SELF_SERVICE;
+        userLocation.phone = '998' + digits;
+        try { localStorage.setItem(PHONE_KEY, userLocation.phone); } catch (e) { /* ignore */ }
     } else {
+        userLocation.phone = '';
         const c = locationConfig[key];
         const n = String(document.getElementById('locNumber').value).trim();
         if (!/^\d{1,2}$/.test(n) || Number(n) < 1 || Number(n) > c.max) {
@@ -1635,7 +1673,7 @@ async function processOrder(locationInfo, deliveryType) {
 
     if (result.ok) {
         closeCart();
-        showToast('✅ Muvaffaqiyat!', `Barcha ${count} ta mahsulot bitta buyurtmada yuborildi!`, '#27ae60', '🎉');
+        showToast('✅ Muvaffaqiyat!', `Barcha ${count} ta mahsulot bitta buyurtmada yuborildi!${pickupPhoneNote(loc)}`, '#27ae60', '🎉');
         cart = [];
         saveCart();
         updateCartBadge();

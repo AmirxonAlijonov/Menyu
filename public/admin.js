@@ -53,6 +53,7 @@ function orderPlace(o) {
     if (o.tabchaNumber) return 'Tabchan: ' + o.tabchaNumber;
     if (o.kabinaNumber) return 'Kabina: ' + o.kabinaNumber;
     if (o.tableNumber) return 'Stol: ' + o.tableNumber;
+    if (o.selfService) return "O'zi xizmat (olib ketish)" + (o.phone ? ' · +' + o.phone : '');
     return o.address || 'N/A';
 }
 // Yangi format: finalTotal / unitPrice; eski format: price (matn)
@@ -966,7 +967,7 @@ ID: ${order.id}
 Mahsulotlar:
 ${order.items?.map(i => `  • ${i.product} × ${i.quantity}` + (i.lineTotal ? ` = ${money(i.lineTotal)}` : '')).join('\n') || 'N/A'}
 Jami: ${orderPriceText(order)}${order.serviceFee ? ` (xizmat haqi ${money(order.serviceFee)} bilan)` : ''}
-Joylashuv: ${orderPlace(order)}
+Joylashuv: ${orderPlace(order)}${order.selfService && order.phone ? '\nTelefon (olib ketishda aytadi): +' + order.phone : ''}
 Telegram: ${order.telegramSent === false ? 'YUBORILMAGAN (' + (order.telegramError || 'xato') + ')' : 'yuborilgan'}
 Vaqt: ${order.timestamp ? new Date(order.timestamp).toLocaleString('uz-UZ') : 'N/A'}
 Holat: ${order.status || 'kutilmoqda'}

@@ -490,3 +490,31 @@ body .slider-wrapper.category-page.active .mobile-card .info .price {
 @media (max-width: 640px) {
     .fullscreen-modal .loc-modal { padding-left: 16px !important; padding-right: 16px !important; }
 }
+
+
+/* ===== Joylashuv oynasi: aylanadigan qism + QOTIRILGAN pastki "Saqlash" paneli ===== */
+.fullscreen-modal .loc-modal { padding: 0 !important; display: flex; flex-direction: column; overflow: hidden; }
+.loc-modal .loc-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 26px 22px 10px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.loc-modal .loc-footer {
+    flex: none;
+    padding: 10px 22px calc(18px + env(safe-area-inset-bottom, 0px));
+    background: #fff;
+    box-shadow: 0 -12px 22px -16px rgba(20, 23, 43, .35);
+}
+.loc-modal .loc-footer .location-btn { position: static; width: 100%; margin: 0; }
+.loc-modal .close-btn { z-index: 3; }
+@media (max-width: 640px) {
+    .loc-modal .loc-body { padding: 20px 16px 10px; }
+    .loc-modal .loc-footer { padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+}
+.loc-title { padding: 0 38px; }
+
+
+/* ===== O'zi olib ketish: telefon raqami ===== */
+.loc-phone { margin-top: 16px; text-align: left; }
+.loc-phone label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: #374151; }
+.loc-phone-row { display: flex; align-items: stretch; border: 1.5px solid #d9dce8; border-radius: 12px; overflow: hidden; background: #fff; }
+.loc-phone-row:focus-within { border-color: #e67e22; }
+.loc-phone-prefix { display: inline-flex; align-items: center; padding: 0 12px; font-weight: 600; color: #14172b; background: #f6f7fb; border-right: 1px solid #e5e7eb; }
+.loc-phone-row input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 13px 12px; font-size: 16px; font-family: inherit; letter-spacing: .5px; background: transparent; }
+.loc-phone-hint { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: #6b7280; }
