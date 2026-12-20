@@ -1604,13 +1604,13 @@ function renderFooter() {
     if (c.instagram) socials.push('<a class="ig" href="' + escapeHtml(c.instagram.replace(/#$/, '')) + '" target="_blank" rel="noopener">📷 ' + escapeHtml(handle(c.instagram)) + '</a>');
     if (c.telegram) socials.push('<a class="tg" href="' + escapeHtml(c.telegram) + '" target="_blank" rel="noopener">✈️ ' + escapeHtml(handle(c.telegram)) + '</a>');
     const phones = (c.phones || []).filter(Boolean);
-    let html = '<div class="footer-name">🍴 Al-safar Restoran<small>Menyu va onlayn buyurtma</small></div>';
+    let html = '<div class="footer-name"><svg class="cf-mark" aria-hidden="true"><use href="#cf-mark"/></svg>Al-safar<small>G\'ijduvon</small></div>';
     if (socials.length) html += '<div class="footer-socials">' + socials.join('') + '</div>';
     if (phones.length) {
         html += '<div class="footer-phones"><span>Bog\'lanish</span>' + phones.map(p =>
             '<a href="tel:' + escapeHtml(p.replace(/[^+0-9]/g, '')) + '">📞 ' + escapeHtml(p) + '</a>').join('') + '</div>';
     }
-    html += '<div class="footer-copy">© ' + new Date().getFullYear() + ' Al-safar Restoran</div>';
+    html += '<div class="footer-copy">© ' + new Date().getFullYear() + ' Al-safar</div>';
     el.innerHTML = html;
 }
 

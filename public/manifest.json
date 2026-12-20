@@ -1,23 +1,27 @@
 {
-    "name": "Al-safar Restoran Menyusi",
-    "short_name": "Menyu",
-    "description": "Al-safar Restoran - Online taomlar menyusi",
+    "name": "Al-safar Menyu",
+    "short_name": "Al-safar",
+    "description": "Al-safar — onlayn menyu va buyurtma",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#1a1a2e",
-    "theme_color": "#e94560",
+    "background_color": "#0c2b29",
+    "theme_color": "#0c2b29",
     "orientation": "portrait-primary",
-    "icons": [{
-            "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%231a1a2e' width='192' height='192' rx='32'/><text x='96' y='140' font-size='120' text-anchor='middle'>🍴</text></svg>",
+    "icons": [
+        {
+            "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='11' fill='%230c2b29'/><g fill='none' stroke='%23f2b544' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round' transform='translate(5.5 5.5) scale(.77)'><path d='M9 43V23a15 15 0 0 1 30 0v20'/><path d='M5 43h38'/><path d='M24 15.5l2 4.8 4.8 2-4.8 2-2 4.8-2-4.8-4.8-2 4.8-2z'/></g></svg>",
             "sizes": "192x192",
             "type": "image/svg+xml"
         },
         {
-            "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect fill='%231a1a2e' width='512' height='512' rx='64'/><text x='256' y='380' font-size='320' text-anchor='middle'>🍴</text></svg>",
+            "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='11' fill='%230c2b29'/><g fill='none' stroke='%23f2b544' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round' transform='translate(5.5 5.5) scale(.77)'><path d='M9 43V23a15 15 0 0 1 30 0v20'/><path d='M5 43h38'/><path d='M24 15.5l2 4.8 4.8 2-4.8 2-2 4.8-2-4.8-4.8-2 4.8-2z'/></g></svg>",
             "sizes": "512x512",
             "type": "image/svg+xml"
         }
     ],
-    "categories": ["food", "shopping"],
+    "categories": [
+        "food",
+        "shopping"
+    ],
     "lang": "uz"
 }

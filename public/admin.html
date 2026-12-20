@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Panel - Al-safar Restoran</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍴</text></svg>">
+    <title>Admin Panel - Al-safar</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='11' fill='%230c2b29'/><g fill='none' stroke='%23f2b544' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round' transform='translate(5.5 5.5) scale(.77)'><path d='M9 43V23a15 15 0 0 1 30 0v20'/><path d='M5 43h38'/><path d='M24 15.5l2 4.8 4.8 2-4.8 2-2 4.8-2-4.8-4.8-2 4.8-2z'/></g></svg>">
     <script>
         // Register the updated service worker (v3) so it takes over from any older
         // version. The v3 SW explicitly skips /admin and /api/admin routes, so the
@@ -15,7 +15,6 @@
             });
         }
     </script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         * {
             margin: 0;
@@ -609,13 +608,15 @@
             font-size: 24px;
         }
     </style>
+    <link rel="stylesheet" href="admin-theme.css?v=3">
 </head>
 <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="cf-mark" viewBox="0 0 48 48"><path d="M9 43V23a15 15 0 0 1 30 0v20"/><path d="M5 43h38"/><path d="M24 15.5l2 4.8 4.8 2-4.8 2-2 4.8-2-4.8-4.8-2 4.8-2z"/></symbol></svg>
     <!-- Login Page -->
     <div class="login-container" id="loginPage">
         <div class="login-box">
-            <h1>🔐 Admin Panel</h1>
-            <p class="subtitle">Al-safar Restoran boshqaruv paneli</p>
+            <h1><svg class="cf-mark" aria-hidden="true"><use href="#cf-mark"/></svg>Al-safar</h1>
+            <p class="subtitle">Boshqaruv paneli</p>
             <div class="error-message" id="loginError"></div>
             <form id="loginForm">
                 <div class="form-group">
@@ -633,8 +634,8 @@
     <div class="admin-container" id="adminPanel">
         <aside class="sidebar">
             <div class="sidebar-header">
-                <div class="logo">🍴</div>
-                <h2>Admin Panel</h2>
+                <div class="logo"><svg class="cf-mark" aria-hidden="true"><use href="#cf-mark"/></svg></div>
+                <h2>Al-safar</h2>
             </div>
             <ul class="nav-menu">
                 <li><a href="#" class="nav-link active" data-page="dashboard"><span class="icon">📊</span> Dashboard</a></li>
@@ -642,6 +643,7 @@
                 <li><a href="#" class="nav-link" data-page="categories"><span class="icon">📁</span> Kategoriyalar</a></li>
                 <li><a href="#" class="nav-link" data-page="locations"><span class="icon">📍</span> Joylashuv</a></li>
                 <li><a href="#" class="nav-link" data-page="orders"><span class="icon">📦</span> Buyurtmalar</a></li>
+                <li><a href="#" class="nav-link" data-page="stats"><span class="icon">📈</span> Statistika</a></li>
                 <li><a href="#" class="nav-link" data-page="settings"><span class="icon">⚙️</span> Sozlamalar</a></li>
             </ul>
         </aside>
@@ -801,6 +803,22 @@
             </div>
 
             <!-- Settings Page -->
+            <div class="page-content hidden" id="statsPage">
+                <div class="page-header">
+                    <h1>📈 Statistika</h1>
+                    <div class="st-toolbar">
+                        <div class="st-seg" id="statsRange">
+                            <button type="button" data-range="today" onclick="setStatsRange('today')">Bugun</button>
+                            <button type="button" data-range="7" onclick="setStatsRange('7')">7 kun</button>
+                            <button type="button" data-range="30" class="active" onclick="setStatsRange('30')">30 kun</button>
+                            <button type="button" data-range="all" onclick="setStatsRange('all')">Hammasi</button>
+                        </div>
+                        <button type="button" class="btn btn-secondary" onclick="loadStatsPage(true)">🔄 Yangilash</button>
+                    </div>
+                </div>
+                <div id="statsBody"></div>
+            </div>
+
             <div class="page-content hidden" id="settingsPage">
                 <div class="page-header">
                     <h1>Sozlamalar</h1>
@@ -971,6 +989,7 @@
     <!-- Toast Container -->
     <div class="toast-container" id="toastContainer"></div>
 
-    <script src="admin.js?v=5"></script>
+    <script src="admin.js?v=6"></script>
+    <script src="admin-stats.js?v=1"></script>
 </body>
 </html>
