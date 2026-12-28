@@ -720,6 +720,7 @@ app.post('/api/order', async (req, res) => {
                 selfService,
                 phone,
                 comment: clean(body.comment, 200),
+                account: cashback.phoneFromToken(body.accountToken),
                 totalAmount,
                 serviceFee,
                 finalTotal,
@@ -1262,6 +1263,9 @@ app.put('/api/admin/orders/:id', requireAdmin, asyncHandler(async (req, res) => 
         throw e;
     }
     
+    // Ball yozilmasa ham holat saqlangan bo'ladi; "Bajarildi" ni qayta bossa, qayta urinadi
+    await cashback.award(order).catch(e => console.error('Ball yozishda xato:', e.message));
+
     res.json({ success: true, order: ordersData[orderIndex] });
 }));
 
@@ -1454,6 +1458,8 @@ app.get('/manifest.json', (req, res) => {
 app.get('/favicon.ico', (req, res) => {
     res.status(204).end();
 });
+
+const cashback = require('./cashback')(app, { requireAdmin, rateLimit, secret: process.env.SESSION_SECRET || BOT_TOKEN });
 
 // Admin panel routes
 app.get('/admin', (req, res) => {

@@ -969,7 +969,7 @@ async function postOrder(orderData) {
         response = await fetch(getApiUrl() + '/api/order', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(orderData)
+            body: JSON.stringify({ ...orderData, accountToken: (() => { try { return localStorage.getItem('alsafar-account'); } catch (e) { return null; } })() })
         });
     } catch (e) {
         return { ok: false, network: true, error: "Internet bilan aloqa yo'q" };

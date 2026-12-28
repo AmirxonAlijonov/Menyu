@@ -92,7 +92,7 @@ self.addEventListener('fetch', (event) => {
     }
 
     // Admin panel routelari - hech qachon keshlanmaydi (maxfiy ma'lumotlar, doimo yangi)
-    if (pathname.startsWith('/admin') || pathname.startsWith('/api/admin')) {
+    if (pathname.startsWith('/admin') || pathname.startsWith('/api/admin') || pathname.startsWith('/api/account')) {
         event.respondWith(fetch(event.request));
         return;
     }
