@@ -1,0 +1,12 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:sans-serif;max-width:360px;margin:32px auto;padding:0 16px;text-align:center}input,button{width:100%;box-sizing:border-box;font-size:18px;padding:12px;margin:6px 0}</style><title>Keshbek kassa</title></head><body>
+<h2>Keshbek (kassa)</h2><input id="w" type="password" placeholder="Admin paroli"><input id="p" type="tel" value="+998"><button id="c">Balansni ko'rish</button>
+<input id="a" type="number" placeholder="Ishlatiladigan summa"><button id="s">Balansdan ayirish</button><p id="m"></p>
+<script>
+const $=i=>document.getElementById(i);let t;
+async function call(u,o={}){const h={'Content-Type':'application/json'};
+if(!t){const l=await fetch('/api/admin/login',{method:'POST',headers:h,body:JSON.stringify({password:$('w').value})}),j=await l.json();if(!l.ok)throw Error(j.error);t=j.session}
+const r=await fetch(u,{...o,headers:{...h,Authorization:'Bearer '+t}}),d=await r.json();if(r.status===401)t=null;if(!r.ok)throw Error(d.error);return d}
+async function run(f){try{const d=await f();$('m').textContent='Balans: '+d.balance.toLocaleString()+" so'm"}catch(e){$('m').textContent=e.message}}
+$('c').onclick=()=>run(()=>call('/api/admin/cashback?phone='+encodeURIComponent($('p').value)));
+$('s').onclick=async()=>{if($('s').disabled)return;$('s').disabled=true;await run(()=>call('/api/admin/cashback/spend',{method:'POST',body:JSON.stringify({phone:$('p').value,amount:Number($('a').value)})}));$('a').value='';$('s').disabled=false};
+</script></body></html>

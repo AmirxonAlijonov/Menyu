@@ -1,0 +1,17 @@
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:sans-serif;max-width:360px;margin:32px auto;padding:0 16px;text-align:center}input,button{width:100%;box-sizing:border-box;font-size:18px;padding:12px;margin:6px 0}</style><title>AL-SAFAR akkaunt</title></head><body>
+<h2>AL-SAFAR</h2>
+<div id="auth" hidden><p>Akkauntingizga kiring yoki yangisini oching</p><input id="p" type="tel" value="+998"><input id="w" type="password" placeholder="Parol (kamida 6 belgi)"><button id="in">Kirish</button><button id="up">Ro'yxatdan o'tish</button></div>
+<div id="acc" hidden><p id="bal"></p><button id="out">Chiqish</button></div>
+<p id="m"></p><p><a href="/">Menyuga qaytish</a></p><p>Buyurtmangiz uchun rahmat, sizni yana kutamiz!</p>
+<script>
+const $=i=>document.getElementById(i),KEY='alsafar-account';
+let token='';try{token=localStorage.getItem(KEY)||''}catch(e){}
+const save=t=>{token=t;try{localStorage.setItem(KEY,t)}catch(e){}};
+async function api(u,body){const r=await fetch(u,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body&&JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Object.assign(Error(d.error),{status:r.status});return d}
+async function load(){$('m').textContent='';
+if(token){try{const me=await api('/api/account/me');$('bal').textContent=me.phone+' — balans: '+me.balance.toLocaleString()+' ball';$('acc').hidden=false;$('auth').hidden=true;return}catch(e){if(e.status!==401){$('m').textContent=e.message;return}save('')}}
+$('auth').hidden=false;$('acc').hidden=true}
+async function enter(path){try{save((await api('/api/account/'+path,{phone:$('p').value,password:$('w').value})).token);await load()}catch(e){$('m').textContent=e.message}}
+$('in').onclick=()=>enter('login');$('up').onclick=()=>enter('register');$('out').onclick=()=>{save('');load()};
+load();
+</script><script src="account-notify.js"></script></body></html>

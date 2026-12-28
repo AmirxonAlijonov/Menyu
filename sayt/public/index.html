@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="uz">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='11' fill='%230c2b29'/><g fill='none' stroke='%23f2b544' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round' transform='translate(5.5 5.5) scale(.77)'><path d='M9 43V23a15 15 0 0 1 30 0v20'/><path d='M5 43h38'/><path d='M24 15.5l2 4.8 4.8 2-4.8 2-2 4.8-2-4.8-4.8-2 4.8-2z'/></g></svg>">
+    <title>Al-safar — Menyu</title>
+    <script>
+        // Register the updated service worker (v3). v3 uses network-first for /api/
+        // and clears old caches on activate, so the public menu always shows fresh
+        // data (e.g. after admin adds/deletes items). On controller change (when the
+        // new SW takes over) the page reloads once to display the fresh menu.
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('/sw.js').catch(function () {});
+                var refreshing = false;
+                navigator.serviceWorker.addEventListener('controllerchange', function () {
+                    if (!refreshing) { refreshing = true; location.reload(); }
+                });
+            });
+        }
+    </script>
+    <base href="/">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/premium.css?v=25">
+    <link rel="stylesheet" href="css/alsafar.css?v=2">
+    <style>.cart-bar{position:fixed;left:50%;bottom:0;transform:translate(-50%,160%)}</style>
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/youngserif-latin.woff2">
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/figtree-latin.woff2">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#0c2b29">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Al-safar">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='11' fill='%230c2b29'/><g fill='none' stroke='%23f2b544' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round' transform='translate(5.5 5.5) scale(.77)'><path d='M9 43V23a15 15 0 0 1 30 0v20'/><path d='M5 43h38'/><path d='M24 15.5l2 4.8 4.8 2-4.8 2-2 4.8-2-4.8-4.8-2 4.8-2z'/></g></svg>">
+</head>
+
+<body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="cf-mark" viewBox="0 0 48 48"><path d="M9 43V23a15 15 0 0 1 30 0v20"/><path d="M5 43h38"/><path d="M24 15.5l2 4.8 4.8 2-4.8 2-2 4.8-2-4.8-4.8-2 4.8-2z"/></symbol><symbol id="cf-pin" viewBox="0 0 48 48"><path d="M24 43s-13-12.2-13-22a13 13 0 0 1 26 0c0 9.8-13 22-13 22z"/><circle cx="24" cy="21" r="4.5"/></symbol><symbol id="cf-bag" viewBox="0 0 48 48"><path d="M10 16h28l-2.4 25H12.4z"/><path d="M17 16v-3a7 7 0 0 1 14 0v3"/></symbol></svg>
+    <div class="loader" id="loader">
+        <div class="loader-content">
+            <div class="loader-icon"><svg class="cf-mark" aria-hidden="true"><use href="#cf-mark"/></svg></div>
+            <h2>Al-safar</h2>
+            <div class="loader-spinner"></div>
+        </div>
+    </div>
+    <div class="site-logo" onclick="showMainPage()">
+        <span><svg class="cf-mark" aria-hidden="true"><use href="#cf-mark"/></svg></span>
+    </div>
+    <div class="slider-wrapper active" id="mainPage">
+        <div class="menu-container">
+            <div class="logo">
+                <h1 class="menu-title"><svg class="cf-mark" aria-hidden="true"><use href="#cf-mark"/></svg>Al-safar</h1>
+            </div>
+            <section class="hero">
+                <h2 class="hero-title">Safaringiz mazali bo'lsin</h2>
+                <p class="hero-sub">Menyudan tanlang, savatga qo'shing. Buyurtmangiz to'g'ridan-to'g'ri oshxonaga boradi.</p>
+                <div class="hero-chips">
+                    <span id="heroLocChip">📍 Joylashuvni tanlang yoki o'zingiz xizmat qiling</span>
+                    <span>Savatda narx oldindan ko'rinadi</span>
+                </div>
+                <button type="button" class="hero-loc" onclick="openLocationModal()"><svg class="cf-mark cf-pin" aria-hidden="true"><use href="#cf-pin"/></svg> <span id="heroLocText">Joyni tanlang</span><b>O'zgartirish</b></button>
+                <a class="hero-cta" href="#categoryGrid"
+                    onclick="document.getElementById('menuSections').scrollIntoView({behavior:'smooth',block:'start'});return false;">Menyuni ko'rish ↓</a>
+            </section>
+            <h3 class="section-head" id="menuSections">Menyu bo'limlari</h3>
+            <div class="category-grid" id="categoryGrid">
+                <p style="text-align:center;color:#888;padding:30px;grid-column:1/-1;">⏳ Menyu yuklanmoqda...</p>
+            </div>
+            <footer class="site-footer" id="siteFooter"></footer>
+        </div>
+    </div>
+    <div id="categoryPages"></div>
+    <div class="fullscreen-modal" id="fullscreenModal">
+        <div class="modal-content">
+            <button class="close-btn" onclick="closeFullscreen()">&times;</button>
+            <div class="modal-image">
+                <img id="modalImg" src="" alt="" decoding="async">
+            </div>
+            <div class="modal-info">
+                <h2 id="modalTitle"></h2>
+                <h4 class="modal-desc-title" id="modalDescTitle">Tarkibi:</h4>
+                <p id="modalDesc"></p>
+                <div class="modal-price">
+                    <span id="modalPrice"></span>
+                </div>
+                <div class="size-select" id="sizeSelectContainer">
+                    <label>Hajmni tanlang:</label>
+                    <div class="size-options">
+                        <button class="size-btn" data-size="1.5l" onclick="selectSize('1.5l')">
+                            1.5L - 17,000
+                        </button>
+                        <button class="size-btn" data-size="1l" onclick="selectSize('1l')">
+                            1L - 12,000
+                        </button>
+                        <button class="size-btn" data-size="0.5l" onclick="selectSize('0.5l')">
+                            0.5L - 8,000
+                        </button>
+                    </div>
+                </div>
+                <div class="weight-select" id="weightSelectContainer">
+                    <label>Narxini hisoblash uchun hajmni kiriting (gramm):</label>
+                    <div class="weight-input-wrapper">
+                        <input type="number" id="modalWeight" value="1000"
+                            onchange="updateWeightPrice()" oninput="updateWeightPrice()">
+                        <span>gramm</span>
+                    </div>
+                    <p class="weight-hint">Gramm kiriting:</p>
+                </div>
+                <div class="quantity-container">
+                    <label>Miqdor:</label>
+                    <div class="quantity-controls">
+                        <button class="qty-btn" onclick="changeQuantity(-1)">-</button>
+                        <input type="number" id="modalQuantity" value="1" min="1" max="99">
+                        <button class="qty-btn" onclick="changeQuantity(1)">+</button>
+                    </div>
+                </div>
+                <button class="add-cart-btn" onclick="addToCartFromModal()">🛒 Savatga qo'shish</button>
+                <button class="order-btn" id="orderBtn" onclick="submitOrder(); return false;">📦 Buyurtma
+                    berish</button>
+            </div>
+        </div>
+    </div>
+    <div class="toast" id="toast">
+        <div class="toast-content">
+            <h3 id="toastTitle"></h3>
+            <p id="toastMessage"></p>
+        </div>
+    </div>
+    <div class="fullscreen-modal" id="tableSelectModal" style="display: none;">
+        <div class="modal-content loc-modal">
+            <button class="close-btn" id="locCloseBtn" onclick="closeLocationModal()" style="display:none">&times;</button>
+            <div class="loc-body">
+                <h2 class="loc-title">📍 Joylashuvni tanlang</h2>
+                <p class="loc-sub">Qayerda o'tirganingizni tanlang yoki o'zingiz xizmat qiling.</p>
+                <div class="loc-options" id="locOptions"></div>
+                <div class="loc-number" id="locNumberBox" style="display:none">
+                    <label id="locNumberLabel" for="locNumber"></label>
+                    <input type="number" id="locNumber" inputmode="numeric" min="1" oninput="syncLocNumber()">
+                    <div class="loc-numbers" id="locNumbers"></div>
+                </div>
+                <div class="loc-phone" id="locPhoneBox" style="display:none">
+                    <label for="locPhone">📞 Telefon raqamingiz</label>
+                    <div class="loc-phone-row">
+                        <span class="loc-phone-prefix">+998</span>
+                        <input type="tel" id="locPhone" inputmode="numeric" autocomplete="tel-national" maxlength="20" placeholder="90 123 45 67" oninput="formatLocPhone()">
+                    </div>
+                    <p class="loc-phone-hint" id="locPhoneHint"></p>
+                </div>
+                <p class="loc-note" id="locNote"></p>
+                <p class="loc-error" id="locError"></p>
+            </div>
+            <div class="loc-footer">
+                <button class="location-btn" id="locSaveBtn" onclick="saveInitialLocation()">Saqlash</button>
+            </div>
+        </div>
+    </div>
+    <div class="cart-btn" id="cartBtn" onclick="toggleCart()">
+        <span class="cart-icon"><svg class="cf-mark" aria-hidden="true"><use href="#cf-bag"/></svg></span>
+        <span class="cart-badge" id="cartBadge">0</span>
+    </div>
+    <div class="cart-bar" id="cartBar" onclick="toggleCart()" role="button" aria-label="Savatni ochish">
+        <span class="cart-bar-count" id="cartBarCount">0 ta</span>
+        <span class="cart-bar-total" id="cartBarTotal">0 so'm</span>
+        <span class="cart-bar-cta">Savatni ko'rish →</span>
+    </div>
+    <div class="fullscreen-modal" id="cartModal" style="display: none;">
+        <div class="modal-content" style="max-width: 500px;">
+            <button class="close-btn" onclick="closeCart()">&times;</button>
+            <div class="cart-header">
+                <h2>🛒 Savatingiz</h2>
+                <button class="clear-btn" onclick="clearCart()">Tozalash</button>
+            </div>
+            <button type="button" class="cart-loc" onclick="changeLocationFromCart()"><svg class="cf-mark cf-pin" aria-hidden="true"><use href="#cf-pin"/></svg> <span id="cartLocText">Joyni tanlang</span><b>O'zgartirish</b></button>
+            <div class="cart-items" id="cartItems">
+            </div>
+            <div class="cart-total" id="cartTotalContainer" style="display: none;">
+                <p>Mahsulotlar: <span id="cartSubtotal">0 so'm</span></p>
+                <p>Xizmat haqi <span id="cartFeeNote">(8%)</span>: <span id="cartDeliveryFee">0 so'm</span></p>
+                <p class="cart-total-final">Jami: <span id="cartTotal">0 so'm</span></p>
+            </div>
+            <div class="cart-actions">
+                <button class="order-btn" id="checkoutBtn" onclick="checkout()">📦 Buyurtma berish</button>
+                <button class="back-btn" onclick="closeCart()" style="text-align: center; margin-top: 10px;">🛍️ Xaridni
+                    davom etish</button>
+            </div>
+        </div>
+    </div>
+    <script>
+        // Footer ma'lumotlari: bo'sh qoldirilsa, shu qator ko'rsatilmaydi.
+        window.SITE_CONTACT = {
+            phones: ['+998 91 402 06 06', '+998 91 649 20 20', '+998 91 406 41 11'],
+            telegram: 'https://t.me/Amirxon_Alijonov',
+            instagram: 'https://www.instagram.com/alsafar_gijduvon/'
+        };
+    </script>
+    <script src="index.js?v=26"></script>
+    <script src="account-notify.js"></script>
+    <script>
+        // Set decoding="async" on all images for better performance
+        document.addEventListener('DOMContentLoaded', function () {
+            // Optimize all images
+            const images = document.querySelectorAll('img');
+            images.forEach(img => {
+                // Set async decoding if not already set
+                if (!img.hasAttribute('decoding')) {
+                    img.decoding = 'async';
+                }
+                // Add error handling for mobile card images (if not already has onerror)
+                if (!img.onerror && img.loading === 'lazy') {
+                    img.onerror = function () {
+                        this.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"%3E%3Crect fill="%23f0f0f0" width="300" height="200"/%3E%3Ctext fill="%23999" x="50%25" y="50%25" text-anchor="middle" dy=".3em" font-family="sans-serif" font-size="16"%3ERasm yuklanmadi%3C/text%3E%3C/svg%3E';
+                        this.style.background = 'linear-gradient(135deg, #f0f0f0 0%, #e0e0e0 100%)';
+                    };
+                }
+            });
+            // Preload first few mobile card images for faster perceived loading
+            const mobileCardImages = document.querySelectorAll('.mobile-card img');
+            const imagesToPreload = Array.from(mobileCardImages).slice(0, 3);
+            imagesToPreload.forEach(img => {
+                if (img.src) {
+                    const link = document.createElement('link');
+                    link.rel = 'preload';
+                    link.as = 'image';
+                    link.href = img.src;
+                    document.head.appendChild(link);
+                }
+            });
+        });
+    </script>
+<a href="/keshbek" style="position:fixed;left:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:999;padding:8px 14px;border-radius:20px;background:#222;color:#fff;text-decoration:none;font-size:14px">Akkaunt</a>
+</body>
+
+</html>
