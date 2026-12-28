@@ -248,3 +248,9 @@ body .add-cart-btn:hover { background: var(--ink-2) !important; box-shadow: 0 18
     #categoryGrid { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .loader-icon { animation: none; } }
+
+/* ---------- Akkaunt tugmasi (sarlavha qatorida, savat tugmasidan chapda) ---------- */
+#mainPage .logo { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-right: 80px; }
+#mainPage .logo .menu-title { margin: 0; }
+.account-link { flex: none; padding: 10px 14px; border-radius: 999px; background: #e4f0ea; color: #0a554e; font-weight: 700; font-size: 14px; text-decoration: none; white-space: nowrap; }
+#mainPage .logo { margin-top: 14px; margin-bottom: 18px; }

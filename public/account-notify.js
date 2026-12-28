@@ -12,7 +12,7 @@
             if (balance <= before) return;
             const box = document.createElement('div');
             box.textContent = 'Sizga ' + (balance - before).toLocaleString() + ' ball tushdi. Jami: ' + balance.toLocaleString() + ' ball. ✕';
-            box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:10000;padding:16px;border-radius:12px;background:#176b35;color:#fff;font:600 16px sans-serif;text-align:center';
+            box.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));z-index:10000;padding:16px;border-radius:12px;background:#176b35;color:#fff;font:600 16px sans-serif;text-align:center';
             box.onclick = () => box.remove();
             document.body.appendChild(box);
         } catch (e) { /* keyingi safar tekshiriladi */ }

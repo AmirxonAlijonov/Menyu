@@ -1,0 +1,16 @@
+@font-face{font-family:'YS';src:url('../fonts/youngserif-latin.woff2') format('woff2')}
+@font-face{font-family:'FT';src:url('../fonts/figtree-latin.woff2') format('woff2')}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:#f1eee5;color:#17302d;font:16px/1.45 FT,system-ui,sans-serif;padding:24px 16px}
+main{max-width:400px;margin:0 auto;background:#fff;border:1px solid #ddd8c8;border-radius:24px;padding:28px 20px;text-align:center}
+h2{font:400 30px YS,Georgia,serif;color:#0c2b29;margin:0 0 8px}
+input,button{width:100%;font:inherit;border-radius:14px;padding:14px 16px;margin:6px 0}
+input{border:1px solid #ddd8c8;background:#faf8f2;font-size:17px}
+button{border:0;background:#0f7067;color:#fff;font-weight:700;cursor:pointer}
+button+button,#out{background:#e4f0ea;color:#0a554e}
+button:disabled{opacity:.5}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #0f7067;outline-offset:2px}
+#bal{background:#0c2b29;color:#f2b544;border-radius:18px;padding:22px 12px;font-size:20px;font-weight:700}
+#m{color:#a93226;font-weight:600}
+a{color:#0f7067;font-weight:700}

@@ -1,9 +1,9 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font-family:sans-serif;max-width:360px;margin:32px auto;padding:0 16px;text-align:center}input,button{width:100%;box-sizing:border-box;font-size:18px;padding:12px;margin:6px 0}</style><title>AL-SAFAR akkaunt</title></head><body>
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/account.css"><title>AL-SAFAR akkaunt</title></head><body><main>
 <h2>AL-SAFAR</h2>
 <div id="auth" hidden><p>Akkauntingizga kiring yoki yangisini oching</p><input id="p" type="tel" value="+998"><input id="w" type="password" placeholder="Parol (kamida 6 belgi)"><button id="in">Kirish</button><button id="up">Ro'yxatdan o'tish</button></div>
 <div id="acc" hidden><p id="bal"></p><button id="out">Chiqish</button></div>
 <p id="m"></p><p><a href="/">Menyuga qaytish</a></p><p>Buyurtmangiz uchun rahmat, sizni yana kutamiz!</p>
-<script>
+</main><script>
 const $=i=>document.getElementById(i),KEY='alsafar-account';
 let token='';try{token=localStorage.getItem(KEY)||''}catch(e){}
 const save=t=>{token=t;try{localStorage.setItem(KEY,t)}catch(e){}};
