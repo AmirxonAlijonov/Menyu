@@ -539,41 +539,39 @@ function buildOrderLine(raw) {
 
     const menuItem = findMenuItemById(raw.itemId);
     let product = String(raw.product || '').trim().slice(0, 120);
-    // Admin menyudan o'chirgan mahsulot (eski savatda qolgan bo'lishi mumkin) qabul qilinmaydi
-    if (raw.itemId && !menuItem) {
-        return { ok: false, error: `"${product || 'Mahsulot'}" menyudan olib tashlangan. Savatni yangilang.` };
+
+    // XAVFSIZLIK: HAR BIR qator menyudagi haqiqiy mahsulotga ishora qilishi SHART.
+    // itemId bo'lmasa yoki menyuda topilmasa — bu qator butunlay rad etiladi.
+    // (Ilgari itemId bo'lmaganda mijoz yuborgan 'price' ishlatilardi — bu orqali
+    //  hujumchi to'g'ridan-to'g'ri /api/order ga so'rov yuborib, istalgan mahsulotga
+    //  istalgan narxni (masalan 1 so'm) qo'yishi mumkin edi. Endi bu yo'l yopiq.)
+    if (!raw.itemId || !menuItem) {
+        return { ok: false, error: `"${product || 'Mahsulot'}" menyuda topilmadi yoki o'chirilgan. Savatni yangilang.` };
     }
+    if (menuItem.available === false) {
+        return { ok: false, error: `"${menuItem.title}" hozircha mavjud emas` };
+    }
+
     let unitPrice = 0;
     let variant = '';
-    let verified = false;
+    const verified = true;
+    product = menuItem.title;
 
-    if (menuItem) {
-        if (menuItem.available === false) {
-            return { ok: false, error: `"${menuItem.title}" hozircha mavjud emas` };
+    if (menuItem.hasSizes && menuItem.sizes && Object.keys(menuItem.sizes).length > 0) {
+        const sizeKey = raw.size && menuItem.sizes[raw.size] ? raw.size : Object.keys(menuItem.sizes)[0];
+        const sizeData = menuItem.sizes[sizeKey];
+        unitPrice = parsePrice(sizeData.price);
+        variant = sizeData.desc || sizeKey;
+    } else if (menuItem.hasWeight && menuItem.pricePerGram) {
+        const minW = parseInt(menuItem.minWeight, 10) || 100;
+        const weight = parseInt(raw.weight, 10) || parseInt(menuItem.baseWeight, 10) || 1000;
+        if (weight < minW || weight > 20000) {
+            return { ok: false, error: `"${menuItem.title}" uchun og'irlik ${minW} g dan kam bo'lmasligi kerak` };
         }
-        verified = true;
-        product = menuItem.title;
-
-        if (menuItem.hasSizes && menuItem.sizes && Object.keys(menuItem.sizes).length > 0) {
-            const sizeKey = raw.size && menuItem.sizes[raw.size] ? raw.size : Object.keys(menuItem.sizes)[0];
-            const sizeData = menuItem.sizes[sizeKey];
-            unitPrice = parsePrice(sizeData.price);
-            variant = sizeData.desc || sizeKey;
-        } else if (menuItem.hasWeight && menuItem.pricePerGram) {
-            const minW = parseInt(menuItem.minWeight, 10) || 100;
-            const weight = parseInt(raw.weight, 10) || parseInt(menuItem.baseWeight, 10) || 1000;
-            if (weight < minW || weight > 20000) {
-                return { ok: false, error: `"${menuItem.title}" uchun og'irlik ${minW} g dan kam bo'lmasligi kerak` };
-            }
-            unitPrice = Math.round(weight * Number(menuItem.pricePerGram));
-            variant = `${weight} g`;
-        } else {
-            unitPrice = parsePrice(menuItem.price) || parsePrice(menuItem.priceValue);
-        }
+        unitPrice = Math.round(weight * Number(menuItem.pricePerGram));
+        variant = `${weight} g`;
     } else {
-        if (!product) return { ok: false, error: 'Mahsulot nomi kiritilmagan' };
-        unitPrice = parsePrice(raw.price);
-        variant = String(raw.variant || '').trim().slice(0, 40);
+        unitPrice = parsePrice(menuItem.price) || parsePrice(menuItem.priceValue);
     }
 
     if (!unitPrice || unitPrice < 0) {
@@ -584,7 +582,7 @@ function buildOrderLine(raw) {
     return {
         ok: true,
         line: {
-            itemId: menuItem ? menuItem.id : null,
+            itemId: menuItem.id,
             product: name,
             quantity,
             unitPrice,
