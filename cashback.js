@@ -35,6 +35,47 @@ async function balance(phone) {
     if (kv) return Number(await kv.hget(BAL, 'p' + phone)) || 0;
     return readFile().balance['p' + phone] || 0;
 }
+const MAX_SHARE = 30; // keshbek taomlar summasining ko'pi bilan 30% ini qoplaydi
+const HOLDS = PREFIX + 'holds', NAMES = PREFIX + 'names';
+
+// Buyurtma uchun keshbekni ushlab qolish. Atomar, bitta buyurtmaga bir marta. Ushlangan summa qaytadi
+async function reserve(orderId, phone, max) {
+    if (kv) return Number(await kv.eval(
+        "local h=redis.call('hget',KEYS[2],ARGV[1]) if h then return tonumber(string.match(h,':(%d+)$')) end local a=math.min(tonumber(redis.call('hget',KEYS[1],ARGV[2]) or '0'),tonumber(ARGV[3])) if a<=0 then return 0 end redis.call('hincrby',KEYS[1],ARGV[2],-a) redis.call('hset',KEYS[2],ARGV[1],ARGV[2]..':'..string.format('%d',a)) return a",
+        [BAL, HOLDS], [orderId, 'p' + phone, max]));
+    const d = readFile();
+    d.holds = d.holds || {};
+    if (d.holds[orderId]) return d.holds[orderId].amount;
+    const amount = Math.min(d.balance['p' + phone] || 0, max);
+    if (amount <= 0) return 0;
+    d.balance['p' + phone] -= amount;
+    d.holds[orderId] = { phone, amount };
+    writeFile(d);
+    return amount;
+}
+// Bekor qilingan / yuborilmagan buyurtma: keshbek balansga qaytadi (faqat bir marta)
+async function release(orderId) {
+    if (kv) return kv.eval(
+        "local h=redis.call('hget',KEYS[2],ARGV[1]) if not h then return 0 end local p,a=string.match(h,'^(.-):(%d+)$') redis.call('hdel',KEYS[2],ARGV[1]) redis.call('hincrby',KEYS[1],p,a) return 1",
+        [BAL, HOLDS], [orderId]);
+    const d = readFile(), h = (d.holds || {})[orderId];
+    if (!h) return;
+    d.balance['p' + h.phone] = (d.balance['p' + h.phone] || 0) + h.amount;
+    delete d.holds[orderId];
+    writeFile(d);
+}
+async function getName(phone) {
+    if (kv) return String((await kv.hget(NAMES, 'p' + phone)) || '');
+    return (readFile().names || {})['p' + phone] || '';
+}
+async function setName(phone, name) {
+    if (kv) return kv.hset(NAMES, { ['p' + phone]: name });
+    const d = readFile();
+    d.names = { ...d.names, ['p' + phone]: name };
+    writeFile(d);
+}
+const cleanName = v => String(v || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+
 // -1 = balans yetarli emas
 async function spend(phone, amount) {
     const log = JSON.stringify({ phone, amount, at: new Date().toISOString() });
@@ -88,7 +129,7 @@ module.exports = (app, { requireAdmin, rateLimit, secret }) => {
     // Buyurtma yakunlanganda chaqiriladi; bitta buyurtma uchun faqat bir marta yozadi
     const award = async order => {
         if (order.status !== 'completed' || !order.account) return;
-        await claim(order.id, order.account, Math.floor(order.totalAmount * PERCENT / 100));
+        await claim(order.id, order.account, Math.floor((order.totalAmount - (order.cashbackUsed || 0)) * PERCENT / 100));
     };
     const auth = register => wrap(async (req, res) => {
         const fail = (code, error) => res.status(code).json({ error });
@@ -96,12 +137,15 @@ module.exports = (app, { requireAdmin, rateLimit, secret }) => {
         const phone = normalizePhone((req.body || {}).phone), password = String((req.body || {}).password || '');
         if (!phone || password.length < 6 || password.length > 72) return fail(400, "Telefon raqami va kamida 6 belgili parol kiriting.");
         if (!rateLimit('account:' + req.ip, 10, 600000) || !rateLimit('account:' + phone, 8, 600000)) return fail(429, "Juda ko'p urinish. 10 daqiqadan so'ng urinib ko'ring.");
+        const name = cleanName((req.body || {}).name);
         if (register) {
+            if (!name) return fail(400, 'Ismingizni kiriting.');
             if (!await createUser(phone, hashPassword(password, crypto.randomBytes(16).toString('hex')))) return fail(409, 'Bu raqam bilan akkaunt bor. "Kirish" tugmasini bosing.');
         } else {
             const stored = await getUser(phone);
             if (!stored || hashPassword(password, stored.split(':')[0]) !== stored) return fail(401, "Raqam yoki parol noto'g'ri.");
         }
+        if (register) await setName(phone, name);
         res.json({ token: newToken(phone) });
     });
     app.post('/api/account/register', auth(true));
@@ -109,7 +153,14 @@ module.exports = (app, { requireAdmin, rateLimit, secret }) => {
     app.get('/api/account/me', wrap(async (req, res) => {
         const phone = phoneFrom(req);
         if (!phone) return res.status(401).json({ error: 'Akkauntga kiring.' });
-        res.json({ phone, balance: await balance(phone) });
+        res.json({ phone, name: await getName(phone), balance: await balance(phone), maxShare: MAX_SHARE });
+    }));
+    app.post('/api/account/name', wrap(async (req, res) => {
+        const phone = phoneFrom(req), name = cleanName((req.body || {}).name);
+        if (!phone) return res.status(401).json({ error: 'Akkauntga kiring.' });
+        if (!name) return res.status(400).json({ error: 'Ismingizni kiriting.' });
+        await setName(phone, name);
+        res.json({ name });
     }));
 
     app.get('/api/admin/cashback', requireAdmin, wrap(async (req, res) => {
@@ -124,5 +175,6 @@ module.exports = (app, { requireAdmin, rateLimit, secret }) => {
         if (left < 0) return res.status(409).json({ error: 'Balans yetarli emas' });
         res.json({ balance: left });
     }));
-    return { award, phoneFromToken: t => phoneFrom({ headers: { authorization: t || '' } }) };
+    const hold = order => reserve(order.id, order.account, Math.floor(order.totalAmount * MAX_SHARE / 100));
+    return { award, hold, release, reserve, phoneFromToken: t => phoneFrom({ headers: { authorization: t || '' } }) };
 };

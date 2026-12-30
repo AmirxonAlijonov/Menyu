@@ -606,6 +606,7 @@ function buildOrderMessage(order) {
     text += `\n━━━━━━━━━━━━━━━━━━\n`;
     text += `🧾 Mahsulotlar: ${formatPrice(order.totalAmount)}\n`;
     text += (order.selfService && !order.serviceFee) ? `📊 Xizmat haqi: yo'q (o'zi xizmat)\n` : `📊 Xizmat haqi (8%): ${formatPrice(order.serviceFee)}\n`;
+    if (order.cashbackUsed) text += `🎁 Keshbek: −${formatPrice(order.cashbackUsed)}\n`;
     text += `💳 <b>Jami to'lov: ${formatPrice(order.finalTotal)}</b>\n`;
     text += `━━━━━━━━━━━━━━━━━━\n`;
 
@@ -732,10 +733,28 @@ app.post('/api/order', async (req, res) => {
             ordersData.push(order);
         }
 
+        // Keshbek: summani faqat server hisoblaydi (brauzerdan kelgan raqamga ishonilmaydi)
+        if (order.account && (body.useCashback === true || order.wantsCashback)) {
+            order.wantsCashback = true;
+            try {
+                order.cashbackUsed = await cashback.hold(order);
+            } catch (e) {
+                console.error('Keshbek ushlashda xato:', e.message);
+                return res.status(503).json({ success: false, error: "Keshbek hozir ishlamayapti. Uni o'chirib, qayta buyurtma bering." });
+            }
+            order.finalTotal = order.totalAmount + order.serviceFee - order.cashbackUsed;
+        }
+
         // ASOSIY MAQSAD: avval Telegramga yuboramiz.
         // Vercel funksiyasi ~10 soniya: Telegram'ga qolgan vaqt hisobi (KV o'qishi ancha vaqt olgan bo'lsa ham sig'sin)
         const budgetMs = process.env.VERCEL ? Math.max(3000, 9300 - (Date.now() - (req._t0 || Date.now()))) : undefined;
         const tg = await sendToTelegram(buildOrderMessage(order), null, { budgetMs });
+        // Yuborilmadi: keshbek darhol qaytariladi, qayta urinishda yana ushlanadi
+        if (!tg.ok && order.cashbackUsed) {
+            await cashback.release(order.id).catch(e => console.error('Keshbek qaytarishda xato:', e.message));
+            order.cashbackUsed = 0;
+            order.finalTotal = order.totalAmount + order.serviceFee;
+        }
         order.telegramSent = tg.ok;
         order.telegramError = tg.ok ? null : ((tg.hint ? tg.hint + ' | ' : '') + tg.error);
         order.updatedAt = new Date().toISOString();
@@ -753,7 +772,7 @@ app.post('/api/order', async (req, res) => {
 
         if (tg.ok) {
             console.log(`✅ Buyurtma #${order.shortId} Telegramga yuborildi (${order.items.length} ta mahsulot, ${order.finalTotal} so'm)`);
-            return res.json({ success: true, message: 'Buyurtma yuborildi!', orderId: order.id, shortId: order.shortId });
+            return res.json({ success: true, message: 'Buyurtma yuborildi!', orderId: order.id, shortId: order.shortId, cashbackUsed: order.cashbackUsed || 0, finalTotal: order.finalTotal });
         }
 
         console.error(`❌ Buyurtma #${order.shortId} Telegramga yuborilmadi: ${tg.error}`);
@@ -1254,6 +1273,14 @@ app.put('/api/admin/orders/:id', requireAdmin, asyncHandler(async (req, res) => 
     
     const order = ordersData[orderIndex];
     const before = { status: order.status, updatedAt: order.updatedAt };
+    // Bekor qilingan buyurtma qayta tiklansa, keshbek yana ushlanadi
+    if (before.status === 'cancelled' && status && status !== 'cancelled' && order.cashbackUsed) {
+        const got = await cashback.reserve(order.id, order.account, order.cashbackUsed);
+        if (got < order.cashbackUsed) {
+            await cashback.release(order.id);
+            return res.status(409).json({ error: "Mijoz keshbeki yetarli emas, buyurtmani tiklab bo'lmaydi" });
+        }
+    }
     order.status = status || order.status;
     order.updatedAt = new Date().toISOString();
     try {
@@ -1263,6 +1290,7 @@ app.put('/api/admin/orders/:id', requireAdmin, asyncHandler(async (req, res) => 
         throw e;
     }
     
+    if (order.status === 'cancelled' && order.cashbackUsed) await cashback.release(order.id);
     // Ball yozilmasa ham holat saqlangan bo'ladi; "Bajarildi" ni qayta bossa, qayta urinadi
     await cashback.award(order).catch(e => console.error('Ball yozishda xato:', e.message));
 
@@ -1282,6 +1310,7 @@ app.delete('/api/admin/orders/:id', requireAdmin, asyncHandler(async (req, res) 
     const remaining = ordersData.filter((o, i) => i !== orderIndex);
     await storage.saveOrdersData(remaining);
     ordersData = remaining;
+    if (deleted.status !== 'completed' && deleted.cashbackUsed) await cashback.release(deleted.id);
 
     console.log(`🗑️ Buyurtma o'chirildi: ${deleted.id}`);
     res.json({ success: true, order: deleted });

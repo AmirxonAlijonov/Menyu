@@ -24,7 +24,7 @@
     <base href="/">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/premium.css?v=25">
-    <link rel="stylesheet" href="css/alsafar.css?v=3">
+    <link rel="stylesheet" href="css/alsafar.css?v=4">
     <style>.cart-bar{position:fixed;left:50%;bottom:0;transform:translate(-50%,160%)}</style>
     <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/youngserif-latin.woff2">
     <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/figtree-latin.woff2">
@@ -53,7 +53,7 @@
         <div class="menu-container">
             <div class="logo">
                 <h1 class="menu-title"><svg class="cf-mark" aria-hidden="true"><use href="#cf-mark"/></svg>Al-safar</h1>
-                <a class="account-link" href="/keshbek">👤 Akkaunt</a>
+                <a class="account-link" id="accountLink" href="/keshbek">👤 Akkaunt</a>
             </div>
             <section class="hero">
                 <h2 class="hero-title">Safaringiz mazali bo'lsin</h2>
@@ -118,6 +118,7 @@
                         <button class="qty-btn" onclick="changeQuantity(1)">+</button>
                     </div>
                 </div>
+                <div class="cb-slot" id="cbModal"></div>
                 <button class="add-cart-btn" onclick="addToCartFromModal()">🛒 Savatga qo'shish</button>
                 <button class="order-btn" id="orderBtn" onclick="submitOrder(); return false;">📦 Buyurtma
                     berish</button>
@@ -180,6 +181,7 @@
             <div class="cart-total" id="cartTotalContainer" style="display: none;">
                 <p>Mahsulotlar: <span id="cartSubtotal">0 so'm</span></p>
                 <p>Xizmat haqi <span id="cartFeeNote">(8%)</span>: <span id="cartDeliveryFee">0 so'm</span></p>
+                <div class="cb-slot" id="cbCart"></div>
                 <p class="cart-total-final">Jami: <span id="cartTotal">0 so'm</span></p>
             </div>
             <div class="cart-actions">
@@ -197,7 +199,8 @@
             instagram: 'https://www.instagram.com/alsafar_gijduvon/'
         };
     </script>
-    <script src="index.js?v=26"></script>
+    <script src="account.js?v=1"></script>
+    <script src="index.js?v=27"></script>
     <script src="account-notify.js"></script>
     <script>
         // Set decoding="async" on all images for better performance

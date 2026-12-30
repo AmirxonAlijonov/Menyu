@@ -1,17 +1,36 @@
-<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/account.css"><title>AL-SAFAR akkaunt</title></head><body><main>
-<h2>AL-SAFAR</h2>
-<div id="auth" hidden><p>Akkauntingizga kiring yoki yangisini oching</p><input id="p" type="tel" value="+998"><input id="w" type="password" placeholder="Parol (kamida 6 belgi)"><button id="in">Kirish</button><button id="up">Ro'yxatdan o'tish</button></div>
-<div id="acc" hidden><p id="bal"></p><button id="out">Chiqish</button></div>
-<p id="m"></p><p><a href="/">Menyuga qaytish</a></p><p>Buyurtmangiz uchun rahmat, sizni yana kutamiz!</p>
+<!doctype html><html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/css/account.css?v=2"><title>AL-SAFAR akkaunt</title></head><body class="acc-page"><main>
+<h2>Al-safar</h2>
+<section id="auth" hidden>
+<div class="tabs" id="tabs"><button type="button" id="tabIn" aria-pressed="true">Kirish</button><button type="button" id="tabUp" aria-pressed="false">Ro'yxatdan o'tish</button></div>
+<form id="f">
+<div class="fold" id="nameBox" inert><div><label>Ismingiz<input id="n" maxlength="30" autocomplete="given-name"></label></div></div>
+<label>Telefon raqami<input id="p" type="tel" value="+998" autocomplete="tel"></label>
+<label>Parol<input id="w" type="password" placeholder="Kamida 6 belgi" autocomplete="current-password"></label>
+<button id="go">Kirish</button></form>
+</section>
+<section id="acc" hidden>
+<div class="avatar" id="av"></div><h3 id="hello"></h3><p id="phone"></p>
+<div id="bal"><strong id="num">0</strong><span>so'm keshbek</span></div>
+<p>Buyurtmaning taomlar summasini 30% gacha keshbek bilan to'lashingiz mumkin.</p>
+<form id="nf"><label>Ismingizni yozing<input id="n2" maxlength="30"></label><button>Saqlash</button></form>
+<button type="button" id="out">Chiqish</button>
+</section>
+<p id="m" role="alert"></p><p><a href="/">Menyuga qaytish</a></p>
 </main><script>
 const $=i=>document.getElementById(i),KEY='alsafar-account';
-let token='';try{token=localStorage.getItem(KEY)||''}catch(e){}
-const save=t=>{token=t;try{localStorage.setItem(KEY,t)}catch(e){}};
+let token='',reg=false;try{token=localStorage.getItem(KEY)||''}catch(e){}
+const save=t=>{token=t;try{t?localStorage.setItem(KEY,t):localStorage.removeItem(KEY)}catch(e){}};
 async function api(u,body){const r=await fetch(u,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body&&JSON.stringify(body)}),d=await r.json();if(!r.ok)throw Object.assign(Error(d.error),{status:r.status});return d}
+function fail(t){const m=$('m');m.textContent=t;m.classList.remove('shake');void m.offsetWidth;m.classList.add('shake')}
+function count(to){const still=matchMedia('(prefers-reduced-motion: reduce)').matches,start=performance.now();
+const step=t=>{const k=still?1:Math.max(0,Math.min(1,(t-start)/800));$('num').textContent=Math.round(to*(1-(1-k)**3)).toLocaleString('en-US');if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
 async function load(){$('m').textContent='';
-if(token){try{const me=await api('/api/account/me');$('bal').textContent=me.phone+' — balans: '+me.balance.toLocaleString()+' ball';$('acc').hidden=false;$('auth').hidden=true;return}catch(e){if(e.status!==401){$('m').textContent=e.message;return}save('')}}
+if(token){try{const me=await api('/api/account/me');$('av').textContent=(Array.from(me.name)[0]||'👤').toLocaleUpperCase('uz');$('hello').textContent=me.name?'Salom, '+me.name:'Salom';$('phone').textContent=me.phone;$('nf').hidden=!!me.name;$('acc').hidden=false;$('auth').hidden=true;count(me.balance);return}catch(e){if(e.status!==401)return fail(e.message);save('')}}
 $('auth').hidden=false;$('acc').hidden=true}
-async function enter(path){try{save((await api('/api/account/'+path,{phone:$('p').value,password:$('w').value})).token);await load()}catch(e){$('m').textContent=e.message}}
-$('in').onclick=()=>enter('login');$('up').onclick=()=>enter('register');$('out').onclick=()=>{save('');load()};
+function mode(up){reg=up;$('tabs').classList.toggle('up',up);$('tabIn').setAttribute('aria-pressed',!up);$('tabUp').setAttribute('aria-pressed',up);$('nameBox').classList.toggle('open',up);$('nameBox').inert=!up;$('w').autocomplete=up?'new-password':'current-password';$('go').textContent=up?"Ro'yxatdan o'tish":'Kirish';$('m').textContent=''}
+$('tabIn').onclick=()=>mode(false);$('tabUp').onclick=()=>mode(true);
+$('f').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;try{save((await api('/api/account/'+(reg?'register':'login'),{name:$('n').value,phone:$('p').value,password:$('w').value})).token);await load()}catch(x){fail(x.message)}$('go').disabled=false};
+$('nf').onsubmit=async e=>{e.preventDefault();try{await api('/api/account/name',{name:$('n2').value});await load()}catch(x){fail(x.message)}};
+$('out').onclick=()=>{save('');load()};
 load();
 </script><script src="account-notify.js"></script></body></html>

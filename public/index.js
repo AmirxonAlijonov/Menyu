@@ -1007,6 +1007,7 @@ async function submitOrder() {
         clientOrderId: directOrderClientId,
         items: [orderItemFromSelection(sel)],
         ...loc,
+        useCashback: Cashback.on(),
         timestamp: new Date().toISOString()
     };
     const total = sel.unitPrice * sel.quantity;
@@ -1021,7 +1022,7 @@ async function submitOrder() {
         closeFullscreen();
         const where = loc.divanNumber ? 'Divan: ' + loc.divanNumber : loc.tabchaNumber ? 'Tabchan: ' + loc.tabchaNumber : loc.kabinaNumber ? 'Kabina: ' + loc.kabinaNumber
             : loc.tableNumber ? 'Stol: ' + loc.tableNumber : loc.selfService ? "O'zi xizmat (olib ketish)" : 'Manzil: ' + loc.address;
-        showToast('✅ Buyurtmangiz qabul qilindi!', `🎉 Buyurtmangiz muvaffaqiyatli yuborildi!\n\n📦 Mahsulot: ${name}\n📊 Miqdor: ${sel.quantity}\n💰 Mahsulot narxi: ${fmtNum(total)} so'm\n📍 ${where}${pickupPhoneNote(loc)}\n\n✨ Rahmat!`, '#27ae60', '🎉');
+        showToast('✅ Buyurtmangiz qabul qilindi!', `🎉 Buyurtmangiz muvaffaqiyatli yuborildi!\n\n📦 Mahsulot: ${name}\n📊 Miqdor: ${sel.quantity}\n💰 Mahsulot narxi: ${fmtNum(total)} so'm${Cashback.note(result.data)}\n📍 ${where}${pickupPhoneNote(loc)}\n\n✨ Rahmat!`, '#27ae60', '🎉');
     } else if (result.network) {
         saveOrderToQueue(orderData);
         directOrderClientId = null;
@@ -1492,6 +1493,7 @@ function renderCartItems() {
     const feeNote = document.getElementById('cartFeeNote');
     if (feeNote) feeNote.textContent = selfNoFee() ? '' : '(8%)';
     totalElement.textContent = formatPrice(grandTotal);
+    Cashback.cart(total, grandTotal);
 }
 
 // Mahsulotni savatdan o'chirish
@@ -1663,6 +1665,7 @@ async function processOrder(locationInfo, deliveryType) {
         clientOrderId: cartOrderClientId,
         items: cart.map(orderItemFromCart),
         ...loc,
+        useCashback: Cashback.on(),
         timestamp: new Date().toISOString()
     };
     const count = cart.length;
@@ -1673,7 +1676,7 @@ async function processOrder(locationInfo, deliveryType) {
 
     if (result.ok) {
         closeCart();
-        showToast('✅ Muvaffaqiyat!', `Barcha ${count} ta mahsulot bitta buyurtmada yuborildi!${pickupPhoneNote(loc)}`, '#27ae60', '🎉');
+        showToast('✅ Muvaffaqiyat!', `Barcha ${count} ta mahsulot bitta buyurtmada yuborildi!${Cashback.note(result.data)}${pickupPhoneNote(loc)}`, '#27ae60', '🎉');
         cart = [];
         saveCart();
         updateCartBadge();
