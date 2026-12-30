@@ -1613,6 +1613,7 @@ function renderFooter() {
             '<a href="tel:' + escapeHtml(p.replace(/[^+0-9]/g, '')) + '">📞 ' + escapeHtml(p) + '</a>').join('') + '</div>';
     }
     html += '<div class="footer-copy">© ' + new Date().getFullYear() + ' Al-safar</div>';
+    html += '<div style="font-size:11px;opacity:.6;margin-top:4px">Musiqa: A. Vivaldi, John Harrison ijrosi, CC BY-SA (Wikimedia Commons)</div>';
     el.innerHTML = html;
 }
 

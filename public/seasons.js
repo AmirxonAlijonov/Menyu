@@ -32,12 +32,14 @@ function paint(){
  css.textContent=`html[data-season]{--ink:${c.ink};--ink-rgb:${rgb(c.ink)};--brand:${c.brand};--brand-rgb:${rgb(c.brand)};--brand-2:${c.b2};--accent:${c.brand};--accent-rgb:${rgb(c.brand)};--accent-2:${c.b2};--price:${c.b2};--bg:${c.bg};--bg-rgb:${rgb(c.bg)};--gold:${c.gold}}
  html[data-season] .hero{background:${s.h};border-radius:${s.r}}
  ${path.includes("keshbek")?`html[data-season] body{background:${c.bg}}`:""}
+ #siteFooter{margin-bottom:72px}
+ #mainPage .menu-title{white-space:nowrap}
+ @media(max-width:400px){#mainPage .menu-title{font-size:24px}}
  .season-fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
- .season-credit{text-align:center;font-size:12px;opacity:.65;padding:8px 16px 90px}
  .season-fx i{position:absolute;top:-30px;font-style:normal;color:${key==="winter"?"#7fb2e0":c.gold};animation:sfall linear infinite;opacity:${isAdmin?.35:.7}}
  @keyframes sfall{to{transform:translate(40px,110vh) rotate(300deg)}}
  .season-badge{margin:0 0 16px;color:#fff;font-weight:600}
- .season-btn{position:fixed;left:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));width:44px;height:44px;border-radius:50%;border:2px solid ${c.gold};background:${c.ink};color:#fff;z-index:60;cursor:pointer}
+ .season-btn{position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:44px;height:44px;border-radius:50%;border:2px solid ${c.gold};background:${c.ink};color:#fff;z-index:60;cursor:pointer}
  @media(prefers-reduced-motion:reduce){.season-fx{display:none}}`;
 }
 // #mainPage z-index:1000 qatlam: tugma uning ichida bo'lmasa telefonda orqada qoladi
@@ -90,7 +92,6 @@ function ui(){
  if(!cfg.music||!cfg.enabled){ btn?.remove(); btn=null; if(playing){playing=false;stop();} return; }
  if(!btn){ btn=host().appendChild(document.createElement("button")); btn.type="button"; btn.className="season-btn";
   btn.onclick=()=>{ playing=!playing; playing?play():stop(); ui(); }; }
- if(!document.querySelector(".season-credit")){ const c=host().appendChild(document.createElement("p")); c.className="season-credit"; c.textContent="Musiqa: A. Vivaldi, John Harrison ijrosi, CC BY-SA (Wikimedia Commons)"; }
  btn.textContent=playing?"⏸":"🎵"; btn.setAttribute("aria-label",playing?"Musiqani to'xtatish":"Musiqani yoqish");
 }
 let last="";
