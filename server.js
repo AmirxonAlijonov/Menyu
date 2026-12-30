@@ -852,6 +852,7 @@ function normalizeTheme(raw) {
     return {
         enabled: r.enabled !== false, effects: r.effects !== false, music: r.music !== false,
         mode: seasons.includes(r.mode) ? r.mode : 'auto',
+        shift: Number.isInteger(r.shift) && r.shift >= 0 && r.shift < 12 ? r.shift : 0,
         greetings: pick(r.greetings, seasons, 120, v => !/[<>]/.test(v)),
         tracks: pick(r.tracks, Array.from({ length: 12 }, (_, i) => String(i + 1)), 500, v => /^(https:\/\/|\/(?!\/))/.test(v))
     };

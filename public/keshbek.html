@@ -33,4 +33,4 @@ $('f').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;try{save((awa
 $('nf').onsubmit=async e=>{e.preventDefault();try{await api('/api/account/name',{name:$('n2').value});await load()}catch(x){fail(x.message)}};
 $('out').onclick=()=>{save('');load()};
 load();
-</script><script src="account-notify.js"></script><script src="/seasons.js?v=1"></script></body></html>
+</script><script src="account-notify.js"></script><script src="/seasons.js?v=2"></script></body></html>
