@@ -355,6 +355,8 @@ app.use('/api/admin/categories', needStrict('menu'));
 app.use('/api/admin/orders', needStrict('orders'));
 app.use('/api/admin/password', needStrict('settings'));
 app.use('/api/admin/locations', needStrict('settings'));
+app.use('/api/theme', need('settings'));
+app.use('/api/admin/theme', needStrict('settings'));
 app.use('/api/admin', need('settings'));
 
 // ============================================
@@ -840,6 +842,32 @@ app.put('/api/admin/locations', requireAdmin, asyncHandler(async (req, res) => {
     }
     settingsData = next;
     res.json({ success: true, locations });
+}));
+
+// ===== FASL MAVZULARI (admin paneldan boshqariladi) =====
+function normalizeTheme(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    const pick = (obj, keys, len, ok) => Object.fromEntries(keys.map(k => [k, String((obj || {})[k] || '').trim().slice(0, len)]).filter(([, v]) => v && ok(v)));
+    const seasons = ['winter', 'spring', 'summer', 'autumn'];
+    return {
+        enabled: r.enabled !== false, effects: r.effects !== false, music: r.music !== false,
+        mode: seasons.includes(r.mode) ? r.mode : 'auto',
+        greetings: pick(r.greetings, seasons, 120, v => !/[<>]/.test(v)),
+        tracks: pick(r.tracks, Array.from({ length: 12 }, (_, i) => String(i + 1)), 500, v => /^(https:\/\/|\/(?!\/))/.test(v))
+    };
+}
+app.get('/api/theme', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(normalizeTheme(settingsData && settingsData.theme));
+});
+app.put('/api/admin/theme', requireAdmin, asyncHandler(async (req, res) => {
+    const theme = normalizeTheme(req.body);
+    const next = { ...settingsData, theme };
+    let persisted = false;
+    try { persisted = await storage.saveSettings(next); } catch (e) { console.error('Mavzuni saqlash xatosi:', e.message); }
+    if (!persisted) return res.status(500).json({ error: "Saqlab bo'lmadi (Vercel'da KV/Redis ulang)." });
+    settingsData = next;
+    res.json({ success: true, theme });
 }));
 
 app.get('/api/admin/kv-status', requireAdmin, asyncHandler(async (req, res) => {

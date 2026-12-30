@@ -9,4 +9,4 @@ const r=await fetch(u,{...o,headers:{...h,Authorization:'Bearer '+t}}),d=await r
 async function run(f){try{const d=await f();$('m').textContent='Balans: '+d.balance.toLocaleString()+" so'm"}catch(e){$('m').textContent=e.message}}
 $('c').onclick=()=>run(()=>call('/api/admin/cashback?phone='+encodeURIComponent($('p').value)));
 $('s').onclick=async()=>{if($('s').disabled)return;$('s').disabled=true;await run(()=>call('/api/admin/cashback/spend',{method:'POST',body:JSON.stringify({phone:$('p').value,amount:Number($('a').value)})}));$('a').value='';$('s').disabled=false};
-</script></body></html>
+</script><script src="/seasons.js?v=1"></script></body></html>
